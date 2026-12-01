@@ -6,6 +6,7 @@ import com.rpgle.token.TokenType;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 public class Lexer {
 
@@ -17,27 +18,44 @@ public class Lexer {
     private int line = 1;
     private int column = 1;
     private int startColumn = 1;
+    private int startLine = 1;
+    private boolean tokenized = false;
 
     public Lexer(String source) {
+        if (source == null) {
+            throw new IllegalArgumentException("Source cannot be null.");
+        }
         this.source = source;
     }
 
     public List<Token> tokenize() {
 
+        if (tokenized) {
+            return List.copyOf(tokens);
+        }
+
         while (!isAtEnd()) {
             start = current;
             startColumn = column;
+            startLine = line;
             scanToken();
         }
 
         tokens.add(new Token(TokenType.EOF, "", line, column));
+        tokenized = true;
 
-        return tokens;
+        return List.copyOf(tokens);
     }
 
     private void scanToken() {
 
         char c = advance();
+
+        // Recognize **FREE only when it occupies the source line.
+        if (c == '*' && isFreeDirective()) {
+            skipToEndOfLine();
+            return;
+        }
 
         switch (c) {
 
@@ -69,7 +87,7 @@ public class Lexer {
                 } else {
                     throw new RuntimeException(
                         "Unexpected character '" + c +
-                        "' at line " + line +
+                        "' at line " + startLine +
                         ", column " + startColumn
                     );
                 }
@@ -77,19 +95,42 @@ public class Lexer {
         }
     }
 
+    private boolean isFreeDirective() {
+
+        int lineStart = source.lastIndexOf('\n', start - 1) + 1;
+        int lineEnd = source.indexOf('\n', start);
+
+        if (lineEnd == -1) {
+            lineEnd = source.length();
+        }
+
+        String currentLine = source.substring(lineStart, lineEnd).trim();
+
+        return currentLine.equalsIgnoreCase("**FREE");
+    }
+
+    private void skipToEndOfLine() {
+        while (!isAtEnd() && peek() != '\n') {
+            advance();
+        }
+    }
+
     private void string() {
 
         while (!isAtEnd() && peek() != '\'') {
             if (peek() == '\n') {
+                advance();
                 line++;
-                column = 0;
+                column = 1;
+            } else {
+                advance();
             }
-            advance();
         }
 
         if (isAtEnd()) {
             throw new RuntimeException(
-                "Unterminated string at line " + line
+                "Unterminated string at line " + startLine +
+                ", column " + startColumn
             );
         }
 
@@ -125,10 +166,23 @@ public class Lexer {
         }
 
         String text = source.substring(start, current);
-        String keyword = text.toUpperCase();
+
+        // DCL-S is a compound RPGLE keyword.
+        if (text.equalsIgnoreCase("DCL")
+                && peek() == '-'
+                && peekNext() == 'S'
+                && isIdentifierBoundary(current + 2)) {
+
+            advance(); // -
+            advance(); // S
+
+            addToken(TokenType.DCL_S);
+            return;
+        }
+
+        String keyword = text.toUpperCase(Locale.ROOT);
 
         TokenType type = switch (keyword) {
-            case "DCL-S" -> TokenType.DCL_S;
             case "VARCHAR" -> TokenType.VARCHAR;
             case "CHAR" -> TokenType.CHAR;
             case "INT" -> TokenType.INT;
@@ -144,6 +198,15 @@ public class Lexer {
         addToken(type);
     }
 
+    private boolean isIdentifierBoundary(int index) {
+        if (index >= source.length()) {
+            return true;
+        }
+
+        char c = source.charAt(index);
+        return !Character.isLetterOrDigit(c) && c != '_';
+    }
+
     private char advance() {
         char c = source.charAt(current++);
         column++;
@@ -151,12 +214,16 @@ public class Lexer {
     }
 
     private char peek() {
-        if (isAtEnd()) return '\0';
+        if (isAtEnd()) {
+            return '\0';
+        }
         return source.charAt(current);
     }
 
     private char peekNext() {
-        if (current + 1 >= source.length()) return '\0';
+        if (current + 1 >= source.length()) {
+            return '\0';
+        }
         return source.charAt(current + 1);
     }
 
@@ -169,6 +236,6 @@ public class Lexer {
     }
 
     private void addToken(TokenType type, String lexeme) {
-        tokens.add(new Token(type, lexeme, line, startColumn));
+        tokens.add(new Token(type, lexeme, startLine, startColumn));
     }
 }
