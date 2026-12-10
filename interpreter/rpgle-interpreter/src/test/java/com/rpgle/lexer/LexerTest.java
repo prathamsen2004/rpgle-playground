@@ -7,9 +7,6 @@ import org.junit.jupiter.api.Test;
 
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.*;
-
-import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class LexerTest {
@@ -69,52 +66,84 @@ class LexerTest {
 
         List<Token> tokens = lexer.tokenize();
 
-        assertEquals(TokenType.EOF,
-                tokens.get(tokens.size() - 1).getType());
+        assertEquals(
+                TokenType.EOF,
+                tokens.get(tokens.size() - 1).getType()
+        );
     }
 
+    @Test
+    void shouldIgnoreFreeFormatDirective() {
+        Lexer lexer = new Lexer("**FREE\nDSPLY 'Hello';");
 
-@Test
-void shouldIgnoreFreeFormatDirective() {
-    Lexer lexer = new Lexer("**FREE\nDSPLY 'Hello';");
+        List<Token> tokens = lexer.tokenize();
 
-    List<Token> tokens = lexer.tokenize();
+        assertEquals(TokenType.DSPLY, tokens.get(0).getType());
+        assertEquals(TokenType.STRING, tokens.get(1).getType());
+        assertEquals(TokenType.SEMICOLON, tokens.get(2).getType());
+    }
 
-    assertEquals(TokenType.DSPLY, tokens.get(0).getType());
-    assertEquals(TokenType.STRING, tokens.get(1).getType());
-    assertEquals(TokenType.SEMICOLON, tokens.get(2).getType());
-}
+    @Test
+    void shouldRecognizeDclSAsSingleKeyword() {
+        Lexer lexer = new Lexer("DCL-S NAME VARCHAR(30);");
 
-@Test
-void shouldRecognizeDclSAsSingleKeyword() {
-    Lexer lexer = new Lexer("DCL-S NAME VARCHAR(30);");
+        List<Token> tokens = lexer.tokenize();
 
-    List<Token> tokens = lexer.tokenize();
+        assertEquals(TokenType.DCL_S, tokens.get(0).getType());
+        assertEquals("DCL-S", tokens.get(0).getLexeme());
+    }
 
-    assertEquals(TokenType.DCL_S, tokens.get(0).getType());
-    assertEquals("DCL-S", tokens.get(0).getLexeme());
-}
+    @Test
+    void shouldPreserveMinusOperator() {
+        Lexer lexer = new Lexer("A - B");
 
-@Test
-void shouldPreserveMinusOperator() {
-    Lexer lexer = new Lexer("A - B");
+        List<Token> tokens = lexer.tokenize();
 
-    List<Token> tokens = lexer.tokenize();
+        assertEquals(TokenType.IDENTIFIER, tokens.get(0).getType());
+        assertEquals(TokenType.MINUS, tokens.get(1).getType());
+        assertEquals(TokenType.IDENTIFIER, tokens.get(2).getType());
+    }
 
-    assertEquals(TokenType.IDENTIFIER, tokens.get(0).getType());
-    assertEquals(TokenType.MINUS, tokens.get(1).getType());
-    assertEquals(TokenType.IDENTIFIER, tokens.get(2).getType());
-}
+    @Test
+    void shouldReturnSameTokensWhenTokenizedTwice() {
+        Lexer lexer = new Lexer("DSPLY 'Hello';");
 
-@Test
-void shouldReturnSameTokensWhenTokenizedTwice() {
-    Lexer lexer = new Lexer("DSPLY 'Hello';");
+        List<Token> first = lexer.tokenize();
+        List<Token> second = lexer.tokenize();
 
-    List<Token> first = lexer.tokenize();
-    List<Token> second = lexer.tokenize();
+        assertEquals(first.size(), second.size());
+        assertEquals(first, second);
+    }
 
-    assertEquals(first.size(), second.size());
-    assertEquals(first, second);
-}
+    @Test
+    void shouldTrackTokenStartAndEndPositions() {
+        Lexer lexer = new Lexer("DSPLY 'Hi';");
 
+        List<Token> tokens = lexer.tokenize();
+
+        assertEquals(1, tokens.get(0).getLine());
+        assertEquals(1, tokens.get(0).getColumn());
+        assertEquals(1, tokens.get(0).getEndLine());
+        assertEquals(6, tokens.get(0).getEndColumn());
+
+        assertEquals(7, tokens.get(1).getColumn());
+        assertEquals(11, tokens.get(1).getEndColumn());
+
+        assertEquals(11, tokens.get(2).getColumn());
+        assertEquals(12, tokens.get(2).getEndColumn());
+    }
+
+    @Test
+    void shouldTrackPositionsAcrossMultipleLines() {
+        Lexer lexer = new Lexer("'A\nB'");
+
+        List<Token> tokens = lexer.tokenize();
+
+        Token stringToken = tokens.get(0);
+
+        assertEquals(1, stringToken.getLine());
+        assertEquals(1, stringToken.getColumn());
+        assertEquals(2, stringToken.getEndLine());
+        assertEquals(3, stringToken.getEndColumn());
+    }
 }
