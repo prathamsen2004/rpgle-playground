@@ -13,16 +13,22 @@ import java.util.Objects;
 
 /**
  * Executes the supported RPGLE AST.
+ *
+ * Each execution receives an independent runtime environment.
+ * An injected environment is used for the first execution only.
  */
 public class Interpreter {
 
     private static final int DEFAULT_MAX_LOOP_ITERATIONS = 100_000;
 
-    private final Environment environment;
-    private final List<String> output = new ArrayList<>();
+    private final Environment initialEnvironment;
     private final int maxLoopIterations;
 
+    private Environment environment;
+    private final List<String> output = new ArrayList<>();
+
     private int loopIterations;
+    private boolean hasExecuted;
 
     public Interpreter() {
         this(new Environment(), DEFAULT_MAX_LOOP_ITERATIONS);
@@ -33,7 +39,7 @@ public class Interpreter {
     }
 
     public Interpreter(Environment environment, int maxLoopIterations) {
-        this.environment = Objects.requireNonNull(environment);
+        this.initialEnvironment = Objects.requireNonNull(environment);
 
         if (maxLoopIterations <= 0) {
             throw new IllegalArgumentException(
@@ -42,13 +48,23 @@ public class Interpreter {
         }
 
         this.maxLoopIterations = maxLoopIterations;
+        this.environment = environment;
     }
 
     /**
-     * Executes a complete program and returns captured output.
+     * Executes a complete program in an independent environment.
+     *
+     * The injected environment is used only for the first execution.
+     * Every subsequent execution starts with a fresh environment.
      */
     public List<String> execute(Program program) {
         Objects.requireNonNull(program, "Program cannot be null.");
+
+        environment = hasExecuted
+            ? new Environment()
+            : initialEnvironment;
+
+        hasExecuted = true;
 
         output.clear();
         loopIterations = 0;
@@ -58,6 +74,9 @@ public class Interpreter {
         return List.copyOf(output);
     }
 
+    /**
+     * Returns the environment used by the latest execution.
+     */
     public Environment getEnvironment() {
         return environment;
     }
@@ -88,7 +107,8 @@ public class Interpreter {
 
         } else {
             throw new RuntimeException(
-                "Unsupported statement: " + statement.getClass().getSimpleName()
+                "Unsupported statement: "
+                    + statement.getClass().getSimpleName()
             );
         }
     }
@@ -145,39 +165,37 @@ public class Interpreter {
         }
     }
 
-   
-private Object evaluate(Expression expression) {
+    private Object evaluate(Expression expression) {
 
-    try {
-        if (expression instanceof LiteralExpression literal) {
-            return literal.getValue();
+        try {
+            if (expression instanceof LiteralExpression literal) {
+                return literal.getValue();
+            }
+
+            if (expression instanceof VariableExpression variable) {
+                return environment.get(variable.getName());
+            }
+
+            if (expression instanceof UnaryExpression unary) {
+                return evaluateUnary(unary);
+            }
+
+            if (expression instanceof BinaryExpression binary) {
+                return evaluateBinary(binary);
+            }
+
+            throw new RuntimeException(
+                "Unsupported expression: "
+                    + expression.getClass().getSimpleName()
+            );
+
+        } catch (IllegalStateException | IllegalArgumentException exception) {
+            throw new RuntimeException(
+                exception.getMessage(),
+                exception
+            );
         }
-
-        if (expression instanceof VariableExpression variable) {
-            return environment.get(variable.getName());
-        }
-
-        if (expression instanceof UnaryExpression unary) {
-            return evaluateUnary(unary);
-        }
-
-        if (expression instanceof BinaryExpression binary) {
-            return evaluateBinary(binary);
-        }
-
-        throw new RuntimeException(
-            "Unsupported expression: "
-                + expression.getClass().getSimpleName()
-        );
-
-    } catch (IllegalStateException | IllegalArgumentException exception) {
-        throw new RuntimeException(
-            exception.getMessage(),
-            exception
-        );
     }
-}
-
 
     private Object evaluateUnary(UnaryExpression expression) {
 

@@ -182,4 +182,87 @@ class InterpreterTest {
             exception.getMessage().contains("iteration limit")
         );
     }
+
+
+    @Test
+    void shouldResetVariablesBetweenExecutions() {
+        Interpreter interpreter = new Interpreter();
+
+        Program firstProgram = new Parser(
+            new Lexer("""
+                DCL-S COUNT INT;
+                COUNT = 25;
+                DSPLY COUNT;
+                """).tokenize()
+        ).parseProgram();
+
+        Program secondProgram = new Parser(
+            new Lexer("""
+                DCL-S COUNT INT;
+                DSPLY COUNT;
+                """).tokenize()
+        ).parseProgram();
+
+        assertEquals(
+            List.of("25"),
+            interpreter.execute(firstProgram)
+        );
+
+        assertEquals(
+            List.of("0"),
+            interpreter.execute(secondProgram)
+        );
+
+        assertEquals(0, interpreter.getEnvironment().get("COUNT"));
+    }
+
+    @Test
+    void shouldNotRetainVariablesFromPreviousExecution() {
+        Interpreter interpreter = new Interpreter();
+
+        Program firstProgram = new Parser(
+            new Lexer("""
+                DCL-S COUNT INT;
+                COUNT = 50;
+                """).tokenize()
+        ).parseProgram();
+
+        Program secondProgram = new Parser(
+            new Lexer("DSPLY COUNT;").tokenize()
+        ).parseProgram();
+
+        interpreter.execute(firstProgram);
+
+        assertThrows(
+            RuntimeException.class,
+            () -> interpreter.execute(secondProgram)
+        );
+    }
+
+    @Test
+    void shouldStartFreshExecutionAfterPreviousExecutionFails() {
+        Interpreter interpreter = new Interpreter();
+
+        Program failingProgram = new Parser(
+            new Lexer("DSPLY UNKNOWN;").tokenize()
+        ).parseProgram();
+
+        Program validProgram = new Parser(
+            new Lexer("""
+                DCL-S COUNT INT;
+                DSPLY COUNT;
+                """).tokenize()
+        ).parseProgram();
+
+        assertThrows(
+            RuntimeException.class,
+            () -> interpreter.execute(failingProgram)
+        );
+
+        assertEquals(
+            List.of("0"),
+            interpreter.execute(validProgram)
+        );
+    }
+
 }
