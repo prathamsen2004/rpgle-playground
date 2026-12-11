@@ -1,0 +1,185 @@
+
+package com.rpgle.runtime;
+
+import com.rpgle.ast.Program;
+import com.rpgle.lexer.Lexer;
+import com.rpgle.parser.Parser;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+class InterpreterTest {
+
+    private List<String> execute(String source) {
+        Program program = new Parser(
+            new Lexer(source).tokenize()
+        ).parseProgram();
+
+        return new Interpreter().execute(program);
+    }
+
+    @Test
+    void shouldExecuteDisplayStatement() {
+        assertEquals(
+            List.of("Hello RPGLE"),
+            execute("DSPLY 'Hello RPGLE';")
+        );
+    }
+
+    @Test
+    void shouldDeclareAndDisplayInteger() {
+        assertEquals(
+            List.of("0"),
+            execute("""
+                DCL-S COUNT INT;
+                DSPLY COUNT;
+                """)
+        );
+    }
+
+    @Test
+    void shouldExecuteVariableAssignment() {
+        assertEquals(
+            List.of("25"),
+            execute("""
+                DCL-S COUNT INT;
+                COUNT = 25;
+                DSPLY COUNT;
+                """)
+        );
+    }
+
+    @Test
+    void shouldEvaluateArithmeticExpressions() {
+        assertEquals(
+            List.of("20"),
+            execute("""
+                DCL-S RESULT INT;
+                RESULT = 10 + 5 * 2;
+                DSPLY RESULT;
+                """)
+        );
+    }
+
+    @Test
+    void shouldEvaluateParenthesizedExpressions() {
+        assertEquals(
+            List.of("30"),
+            execute("""
+                DCL-S RESULT INT;
+                RESULT = (10 + 5) * 2;
+                DSPLY RESULT;
+                """)
+        );
+    }
+
+    @Test
+    void shouldExecuteIfTrueBranch() {
+        assertEquals(
+            List.of("PASSED"),
+            execute("""
+                DCL-S SCORE INT;
+                SCORE = 80;
+
+                IF SCORE >= 40;
+                    DSPLY 'PASSED';
+                ELSE;
+                    DSPLY 'FAILED';
+                ENDIF;
+                """)
+        );
+    }
+
+    @Test
+    void shouldExecuteElseBranch() {
+        assertEquals(
+            List.of("FAILED"),
+            execute("""
+                DCL-S SCORE INT;
+                SCORE = 20;
+
+                IF SCORE >= 40;
+                    DSPLY 'PASSED';
+                ELSE;
+                    DSPLY 'FAILED';
+                ENDIF;
+                """)
+        );
+    }
+
+    @Test
+    void shouldExecuteDoWhileLoop() {
+        assertEquals(
+            List.of("1", "2", "3"),
+            execute("""
+                DCL-S COUNT INT;
+
+                DOW COUNT < 3;
+                    COUNT = COUNT + 1;
+                    DSPLY COUNT;
+                ENDDO;
+                """)
+        );
+    }
+
+    @Test
+    void shouldExecuteNestedControlFlow() {
+        assertEquals(
+            List.of("VALID"),
+            execute("""
+                DCL-S COUNT INT;
+                COUNT = 2;
+
+                DOW COUNT < 3;
+                    IF COUNT = 2;
+                        DSPLY 'VALID';
+                    ENDIF;
+
+                    COUNT = COUNT + 1;
+                ENDDO;
+                """)
+        );
+    }
+
+    @Test
+    void shouldRejectDivisionByZero() {
+        assertThrows(
+            RuntimeException.class,
+            () -> execute("DSPLY 10 / 0;")
+        );
+    }
+
+    @Test
+    void shouldRejectUndefinedVariable() {
+        assertThrows(
+            RuntimeException.class,
+            () -> execute("DSPLY UNKNOWN;")
+        );
+    }
+
+    @Test
+    void shouldStopInfiniteLoop() {
+        Program program = new Parser(
+            new Lexer("""
+                DCL-S COUNT INT;
+                DOW COUNT >= 0;
+                    COUNT = COUNT + 1;
+                ENDDO;
+                """).tokenize()
+        ).parseProgram();
+
+        Interpreter interpreter =
+            new Interpreter(new Environment(), 5);
+
+        RuntimeException exception = assertThrows(
+            RuntimeException.class,
+            () -> interpreter.execute(program)
+        );
+
+        assertTrue(
+            exception.getMessage().contains("iteration limit")
+        );
+    }
+}
