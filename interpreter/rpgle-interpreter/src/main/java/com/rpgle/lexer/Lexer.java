@@ -1,5 +1,4 @@
 
-
 package com.rpgle.lexer;
 
 import com.rpgle.token.Token;
@@ -84,16 +83,39 @@ public class Lexer {
                 column = 1;
             }
 
+            // Arithmetic operators
             case '+' -> addToken(TokenType.PLUS);
             case '-' -> addToken(TokenType.MINUS);
             case '*' -> addToken(TokenType.MULTIPLY);
             case '/' -> addToken(TokenType.DIVIDE);
 
+            // Comparison operators
+            case '>' -> {
+                if (match('=')) {
+                    addToken(TokenType.GREATER_THAN_OR_EQUAL);
+                } else {
+                    addToken(TokenType.GREATER_THAN);
+                }
+            }
+
+            case '<' -> {
+                if (match('=')) {
+                    addToken(TokenType.LESS_THAN_OR_EQUAL);
+                } else if (match('>')) {
+                    addToken(TokenType.NOT_EQUAL);
+                } else {
+                    addToken(TokenType.LESS_THAN);
+                }
+            }
+
+            // Assignment operator
+            case '=' -> addToken(TokenType.ASSIGN);
+
+            // Parentheses and separators
             case '(' -> addToken(TokenType.LEFT_PAREN);
             case ')' -> addToken(TokenType.RIGHT_PAREN);
             case ',' -> addToken(TokenType.COMMA);
             case ';' -> addToken(TokenType.SEMICOLON);
-            case '=' -> addToken(TokenType.ASSIGN);
 
             case '\'' -> string();
 
@@ -242,6 +264,17 @@ public class Lexer {
         return !Character.isLetterOrDigit(c) && c != '_';
     }
 
+    // Consume the next character only if it matches.
+    private boolean match(char expected) {
+
+        if (isAtEnd() || source.charAt(current) != expected) {
+            return false;
+        }
+
+        advance();
+        return true;
+    }
+
     private char advance() {
 
         char c = source.charAt(current++);
@@ -289,4 +322,3 @@ public class Lexer {
         ));
     }
 }
-

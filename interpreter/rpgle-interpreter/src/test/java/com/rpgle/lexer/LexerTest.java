@@ -146,4 +146,45 @@ class LexerTest {
         assertEquals(2, stringToken.getEndLine());
         assertEquals(3, stringToken.getEndColumn());
     }
+
+    @Test
+    void shouldTokenizeGreaterThanOperator() {
+        Lexer lexer = new Lexer("A > B");
+        List<Token> tokens = lexer.tokenize();
+
+        assertEquals(TokenType.GREATER_THAN, tokens.get(1).getType());
+    }
+
+    @Test
+    void shouldTokenizeLessThanOperator() {
+        Lexer lexer = new Lexer("A < B");
+        List<Token> tokens = lexer.tokenize();
+
+        assertEquals(TokenType.LESS_THAN, tokens.get(1).getType());
+    }
+
+    @Test
+    void shouldTokenizeGreaterThanOrEqualOperator() {
+        Lexer lexer = new Lexer("A >= B");
+        List<Token> tokens = lexer.tokenize();
+
+        assertEquals(TokenType.GREATER_THAN_OR_EQUAL, tokens.get(1).getType());
+    }
+
+    @Test
+    void shouldTokenizeLessThanOrEqualOperator() {
+        Lexer lexer = new Lexer("A <= B");
+        List<Token> tokens = lexer.tokenize();
+
+        assertEquals(TokenType.LESS_THAN_OR_EQUAL, tokens.get(1).getType());
+    }
+        @Test
+    void shouldTokenizeNotEqualOperator() {
+        Lexer lexer = new Lexer("A <> B");
+        List<Token> tokens = lexer.tokenize();
+
+        assertEquals(TokenType.IDENTIFIER, tokens.get(0).getType());
+        assertEquals(TokenType.NOT_EQUAL, tokens.get(1).getType());
+        assertEquals(TokenType.IDENTIFIER, tokens.get(2).getType());
+    }
 }
