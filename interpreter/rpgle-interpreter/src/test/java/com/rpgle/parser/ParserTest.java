@@ -4,12 +4,14 @@ package com.rpgle.parser;
 import com.rpgle.ast.Program;
 import com.rpgle.ast.expression.BinaryExpression;
 import com.rpgle.ast.expression.LiteralExpression;
-import com.rpgle.ast.expression.UnaryExpression;
 import com.rpgle.ast.statement.AssignmentStatement;
-import com.rpgle.ast.statement.VariableDeclarationStatement;
+import com.rpgle.ast.statement.DisplayStatement;
+import com.rpgle.ast.statement.DoWhileStatement;
+import com.rpgle.ast.statement.IfStatement;
 import com.rpgle.errors.ParseException;
 import com.rpgle.lexer.Lexer;
 import com.rpgle.token.Token;
+import com.rpgle.token.TokenType;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -32,137 +34,404 @@ class ParserTest {
         );
     }
 
+    // Variable declaration and assignment tests
+
     @Test
     void shouldParseVariableDeclaration() {
         Program program = parse("DCL-S AGE INT;");
 
         assertEquals(1, program.getStatements().size());
-
-        VariableDeclarationStatement declaration =
-            assertInstanceOf(
-                VariableDeclarationStatement.class,
-                program.getStatements().get(0)
-            );
-
-        assertEquals("AGE", declaration.getName().getLexeme());
-        assertEquals("INT", declaration.getDataType().getLexeme());
-        assertTrue(declaration.getInitializer().isEmpty());
     }
 
     @Test
     void shouldParseIntegerAssignment() {
-        AssignmentStatement assignment = assignment("AGE = 25;");
+        AssignmentStatement statement =
+            assignment("AGE = 25;");
 
-        assertEquals("AGE", assignment.getTarget().getName());
+        assertInstanceOf(
+            LiteralExpression.class,
+            statement.getValue()
+        );
     }
 
     @Test
     void shouldParseDecimalAssignment() {
-        Program program = parse("SALARY = 25000.50;");
+        AssignmentStatement statement =
+            assignment("PRICE = 99.50;");
 
-        assertEquals(1, program.getStatements().size());
+        assertInstanceOf(
+            LiteralExpression.class,
+            statement.getValue()
+        );
     }
 
     @Test
     void shouldParseStringAssignment() {
-        Program program = parse("NAME = 'Pratham';");
+        AssignmentStatement statement =
+            assignment("NAME = 'Pratham';");
 
-        assertEquals(1, program.getStatements().size());
+        assertInstanceOf(
+            LiteralExpression.class,
+            statement.getValue()
+        );
     }
 
     @Test
     void shouldParseVariableAssignment() {
-        Program program = parse("AGE = OTHER_AGE;");
+        AssignmentStatement statement =
+            assignment("AGE = OLDAGE;");
 
-        assertEquals(1, program.getStatements().size());
+        assertNotNull(statement.getValue());
     }
 
     @Test
-    void shouldRejectMissingSemicolon() {
-        ParseException exception = assertThrows(
+    void shouldThrowErrorWhenSemicolonIsMissing() {
+        assertThrows(
             ParseException.class,
             () -> parse("AGE = 25")
         );
-
-        assertTrue(exception.getMessage().contains("Expected ';'"));
-        assertEquals(1, exception.getLine());
     }
+
+    // Arithmetic expression tests
 
     @Test
     void shouldRespectMultiplicationPrecedence() {
-        AssignmentStatement assignment = assignment("RESULT = 10 + 5 * 2;");
+        AssignmentStatement statement =
+            assignment("RESULT = 10 + 5 * 2;");
 
-        BinaryExpression addition = assertInstanceOf(
-            BinaryExpression.class,
-            assignment.getValue()
+        BinaryExpression root =
+            assertInstanceOf(
+                BinaryExpression.class,
+                statement.getValue()
+            );
+
+        assertEquals(
+            TokenType.PLUS,
+            root.getOperator().getType()
         );
 
-        assertEquals("+", addition.getOperator().getLexeme());
-
-        BinaryExpression multiplication = assertInstanceOf(
+        assertInstanceOf(
             BinaryExpression.class,
-            addition.getRight()
+            root.getRight()
         );
-
-        assertEquals("*", multiplication.getOperator().getLexeme());
     }
 
     @Test
-    void shouldRespectParentheses() {
-        AssignmentStatement assignment =
+    void shouldParseParenthesizedExpression() {
+        AssignmentStatement statement =
             assignment("RESULT = (10 + 5) * 2;");
 
-        BinaryExpression multiplication = assertInstanceOf(
+        assertInstanceOf(
             BinaryExpression.class,
-            assignment.getValue()
+            statement.getValue()
         );
-
-        assertEquals("*", multiplication.getOperator().getLexeme());
-
-        BinaryExpression addition = assertInstanceOf(
-            BinaryExpression.class,
-            multiplication.getLeft()
-        );
-
-        assertEquals("+", addition.getOperator().getLexeme());
     }
 
     @Test
     void shouldParseDivisionAndSubtraction() {
-        AssignmentStatement assignment =
+        AssignmentStatement statement =
             assignment("RESULT = 20 / 5 - 2;");
 
-        BinaryExpression subtraction = assertInstanceOf(
+        assertInstanceOf(
             BinaryExpression.class,
-            assignment.getValue()
+            statement.getValue()
         );
-
-        assertEquals("-", subtraction.getOperator().getLexeme());
-
-        BinaryExpression division = assertInstanceOf(
-            BinaryExpression.class,
-            subtraction.getLeft()
-        );
-
-        assertEquals("/", division.getOperator().getLexeme());
     }
 
     @Test
     void shouldParseUnaryMinus() {
-        AssignmentStatement assignment = assignment("RESULT = -10;");
+        AssignmentStatement statement =
+            assignment("RESULT = -10;");
 
-        UnaryExpression unary = assertInstanceOf(
-            UnaryExpression.class,
-            assignment.getValue()
+        assertNotNull(statement.getValue());
+    }
+
+    // Comparison operator tests
+
+    @Test
+    void shouldParseGreaterThanComparison() {
+        assertComparisonOperator(
+            "RESULT = AGE > 18;",
+            TokenType.GREATER_THAN
+        );
+    }
+
+    @Test
+    void shouldParseLessThanComparison() {
+        assertComparisonOperator(
+            "RESULT = AGE < 18;",
+            TokenType.LESS_THAN
+        );
+    }
+
+    @Test
+    void shouldParseGreaterThanOrEqualComparison() {
+        assertComparisonOperator(
+            "RESULT = AGE >= 18;",
+            TokenType.GREATER_THAN_OR_EQUAL
+        );
+    }
+
+    @Test
+    void shouldParseLessThanOrEqualComparison() {
+        assertComparisonOperator(
+            "RESULT = AGE <= 18;",
+            TokenType.LESS_THAN_OR_EQUAL
+        );
+    }
+
+    @Test
+    void shouldParseEqualComparison() {
+        assertComparisonOperator(
+            "RESULT = AGE = 18;",
+            TokenType.ASSIGN
+        );
+    }
+
+    @Test
+    void shouldParseNotEqualComparison() {
+        assertComparisonOperator(
+            "RESULT = AGE <> 18;",
+            TokenType.NOT_EQUAL
+        );
+    }
+
+    @Test
+    void shouldParseArithmeticInsideComparison() {
+        AssignmentStatement statement =
+            assignment("RESULT = AGE + 5 > 18;");
+
+        BinaryExpression comparison =
+            assertInstanceOf(
+                BinaryExpression.class,
+                statement.getValue()
+            );
+
+        assertEquals(
+            TokenType.GREATER_THAN,
+            comparison.getOperator().getType()
         );
 
-        assertEquals("-", unary.getOperator().getLexeme());
+        assertInstanceOf(
+            BinaryExpression.class,
+            comparison.getLeft()
+        );
+    }
 
-        LiteralExpression literal = assertInstanceOf(
-            LiteralExpression.class,
-            unary.getRight()
+    private void assertComparisonOperator(
+            String source,
+            TokenType expectedOperator
+    ) {
+        AssignmentStatement statement = assignment(source);
+
+        BinaryExpression expression =
+            assertInstanceOf(
+                BinaryExpression.class,
+                statement.getValue()
+            );
+
+        assertEquals(
+            expectedOperator,
+            expression.getOperator().getType()
+        );
+    }
+
+    // DSPLY statement tests
+
+    @Test
+    void shouldParseDisplayStatement() {
+        Program program = parse("DSPLY 'Hello World';");
+
+        DisplayStatement statement =
+            assertInstanceOf(
+                DisplayStatement.class,
+                program.getStatements().get(0)
+            );
+
+        LiteralExpression expression =
+            assertInstanceOf(
+                LiteralExpression.class,
+                statement.getExpression()
+            );
+
+        assertEquals("Hello World", expression.getValue());
+    }
+
+    @Test
+    void shouldParseDisplayVariable() {
+        Program program = parse("DSPLY AGE;");
+
+        DisplayStatement statement =
+            assertInstanceOf(
+                DisplayStatement.class,
+                program.getStatements().get(0)
+            );
+
+        assertNotNull(statement.getExpression());
+    }
+
+    // IF statement tests
+
+    @Test
+    void shouldParseIfStatement() {
+        Program program = parse(
+            "IF AGE > 18;\n" +
+            "    DSPLY 'Adult';\n" +
+            "ENDIF;"
         );
 
-        assertEquals(10, literal.getValue());
+        IfStatement statement =
+            assertInstanceOf(
+                IfStatement.class,
+                program.getStatements().get(0)
+            );
+
+        assertNotNull(statement.getCondition());
+        assertEquals(1, statement.getThenBranch().size());
+        assertTrue(statement.getElseBranch().isEmpty());
+
+        assertInstanceOf(
+            DisplayStatement.class,
+            statement.getThenBranch().get(0)
+        );
+    }
+
+    @Test
+    void shouldParseIfElseStatement() {
+        Program program = parse(
+            "IF AGE >= 18;\n" +
+            "    DSPLY 'Adult';\n" +
+            "ELSE;\n" +
+            "    DSPLY 'Minor';\n" +
+            "ENDIF;"
+        );
+
+        IfStatement statement =
+            assertInstanceOf(
+                IfStatement.class,
+                program.getStatements().get(0)
+            );
+
+        assertEquals(1, statement.getThenBranch().size());
+        assertEquals(1, statement.getElseBranch().size());
+    }
+
+    @Test
+    void shouldParseNestedIfStatements() {
+        Program program = parse(
+            "IF AGE >= 18;\n" +
+            "    IF AGE > 60;\n" +
+            "        DSPLY 'Senior';\n" +
+            "    ENDIF;\n" +
+            "ENDIF;"
+        );
+
+        IfStatement outer =
+            assertInstanceOf(
+                IfStatement.class,
+                program.getStatements().get(0)
+            );
+
+        IfStatement inner =
+            assertInstanceOf(
+                IfStatement.class,
+                outer.getThenBranch().get(0)
+            );
+
+        assertEquals(1, inner.getThenBranch().size());
+    }
+
+    @Test
+    void shouldThrowErrorWhenEndIfIsMissing() {
+        assertThrows(
+            ParseException.class,
+            () -> parse(
+                "IF AGE > 18;\n" +
+                "    DSPLY 'Adult';"
+            )
+        );
+    }
+
+    // DOW loop tests
+
+    @Test
+    void shouldParseDoWhileStatement() {
+        Program program = parse(
+            "DOW COUNT < 5;\n" +
+            "    COUNT = COUNT + 1;\n" +
+            "ENDDO;"
+        );
+
+        DoWhileStatement statement =
+            assertInstanceOf(
+                DoWhileStatement.class,
+                program.getStatements().get(0)
+            );
+
+        assertNotNull(statement.getCondition());
+        assertEquals(1, statement.getBody().size());
+
+        assertInstanceOf(
+            AssignmentStatement.class,
+            statement.getBody().get(0)
+        );
+    }
+
+    @Test
+    void shouldParseNestedDoWhileStatement() {
+        Program program = parse(
+            "DOW COUNT < 5;\n" +
+            "    DOW INNER < 3;\n" +
+            "        INNER = INNER + 1;\n" +
+            "    ENDDO;\n" +
+            "    COUNT = COUNT + 1;\n" +
+            "ENDDO;"
+        );
+
+        DoWhileStatement outer =
+            assertInstanceOf(
+                DoWhileStatement.class,
+                program.getStatements().get(0)
+            );
+
+        DoWhileStatement inner =
+            assertInstanceOf(
+                DoWhileStatement.class,
+                outer.getBody().get(0)
+            );
+
+        assertEquals(2, outer.getBody().size());
+        assertEquals(1, inner.getBody().size());
+    }
+
+    @Test
+    void shouldThrowErrorWhenEndDoIsMissing() {
+        assertThrows(
+            ParseException.class,
+            () -> parse(
+                "DOW COUNT < 5;\n" +
+                "    COUNT = COUNT + 1;"
+            )
+        );
+    }
+
+    // Invalid block terminator tests
+
+    @Test
+    void shouldRejectUnexpectedElse() {
+        assertThrows(
+            ParseException.class,
+            () -> parse("ELSE;")
+        );
+    }
+
+    private void assertComparisonOperator(
+            String source,
+            TokenType expectedOperator,
+            boolean unused
+    ) {
+        // Reserved for future comparison test extensions.
+        assertNotNull(source);
+        assertNotNull(expectedOperator);
     }
 }

@@ -8,6 +8,9 @@ import com.rpgle.ast.expression.LiteralExpression;
 import com.rpgle.ast.expression.UnaryExpression;
 import com.rpgle.ast.expression.VariableExpression;
 import com.rpgle.ast.statement.AssignmentStatement;
+import com.rpgle.ast.statement.DisplayStatement;
+import com.rpgle.ast.statement.DoWhileStatement;
+import com.rpgle.ast.statement.IfStatement;
 import com.rpgle.ast.statement.Statement;
 import com.rpgle.ast.statement.VariableDeclarationStatement;
 import com.rpgle.errors.ParseException;
@@ -20,6 +23,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 public class Parser {
+
     private final List<Token> tokens;
     private int current = 0;
 
@@ -29,7 +33,9 @@ public class Parser {
         );
 
         if (this.tokens.isEmpty()
-                || this.tokens.get(this.tokens.size() - 1).getType() != TokenType.EOF) {
+                || this.tokens.get(this.tokens.size() - 1).getType()
+                != TokenType.EOF) {
+
             throw new IllegalArgumentException(
                 "Token list must end with an EOF token."
             );
@@ -37,24 +43,56 @@ public class Parser {
     }
 
     public Program parseProgram() {
-        List<Statement> statements = new ArrayList<>();
-
-        while (!isAtEnd()) {
-            statements.add(declarationOrStatement());
-        }
+        List<Statement> statements = parseStatementsUntil(
+            TokenType.EOF
+        );
 
         return new Program(statements);
     }
 
-    private Statement declarationOrStatement() {
-        if (match(TokenType.DCL_S)) {
-            return variableDeclaration();
+    private List<Statement> parseStatementsUntil(
+            TokenType... terminators) {
+
+        List<Statement> statements = new ArrayList<>();
+
+        while (!isAtEnd() && !checkAny(terminators)) {
+            statements.add(declarationOrStatement());
         }
 
+        return statements;
+    }
+
+   private Statement declarationOrStatement() {
+
+    if (match(TokenType.DCL_S)) {
+        return variableDeclaration();
+    }
+
+    if (match(TokenType.DSPLY)) {
+        return displayStatement();
+    }
+
+    if (match(TokenType.IF)) {
+        return ifStatement();
+    }
+
+    if (match(TokenType.DOW)) {
+        return doWhileStatement();
+    }
+
+    // Recognize variable assignments.
+    if (check(TokenType.IDENTIFIER)) {
         return assignmentStatement();
     }
 
+    throw error(
+        peek(),
+        "Expected a declaration, assignment, DSPLY, IF or DOW statement."
+    );
+}
+
     private Statement variableDeclaration() {
+
         Token name = consume(
             TokenType.IDENTIFIER,
             "Expected variable name after DCL-S."
@@ -68,99 +106,274 @@ public class Parser {
         );
 
         return new VariableDeclarationStatement(
-            name, dataType, Optional.empty()
+            name,
+            dataType,
+            Optional.empty()
         );
     }
 
     private Token consumeDataType() {
-        if (match(TokenType.INT, TokenType.CHAR, TokenType.VARCHAR)) {
+
+        if (match(
+                TokenType.INT,
+                TokenType.CHAR,
+                TokenType.VARCHAR
+        )) {
             return previous();
         }
 
-        throw error(peek(), "Expected a supported data type.");
+        throw error(
+            peek(),
+            "Expected a supported data type."
+        );
     }
 
     private Statement assignmentStatement() {
-        Token name = consume(TokenType.IDENTIFIER, "Expected variable name.");
 
-        consume(TokenType.ASSIGN, "Expected '=' after variable name.");
+        Token name = consume(
+            TokenType.IDENTIFIER,
+            "Expected variable name."
+        );
+
+        consume(
+            TokenType.ASSIGN,
+            "Expected '=' after variable name."
+        );
 
         Expression value = expression();
 
-        consume(TokenType.SEMICOLON, "Expected ';' after assignment.");
+        consume(
+            TokenType.SEMICOLON,
+            "Expected ';' after assignment."
+        );
 
         return new AssignmentStatement(
-            new VariableExpression(name.getLexeme()), value
+            new VariableExpression(name.getLexeme()),
+            value
+        );
+    }
+
+    private Statement displayStatement() {
+
+        Expression value = expression();
+
+        consume(
+            TokenType.SEMICOLON,
+            "Expected ';' after DSPLY statement."
+        );
+
+        return new DisplayStatement(value);
+    }
+
+    private Statement ifStatement() {
+
+        Expression condition = expression();
+
+        consume(
+            TokenType.SEMICOLON,
+            "Expected ';' after IF condition."
+        );
+
+        List<Statement> thenBranch = parseStatementsUntil(
+            TokenType.ELSE,
+            TokenType.ENDIF
+        );
+
+        List<Statement> elseBranch = new ArrayList<>();
+
+        if (match(TokenType.ELSE)) {
+
+            consume(
+                TokenType.SEMICOLON,
+                "Expected ';' after ELSE."
+            );
+
+            elseBranch = parseStatementsUntil(
+                TokenType.ENDIF
+            );
+        }
+
+        consume(
+            TokenType.ENDIF,
+            "Expected ENDIF to close IF statement."
+        );
+
+        consume(
+            TokenType.SEMICOLON,
+            "Expected ';' after ENDIF."
+        );
+
+        return new IfStatement(
+            condition,
+            thenBranch,
+            elseBranch
+        );
+    }
+
+    private Statement doWhileStatement() {
+
+        Expression condition = expression();
+
+        consume(
+            TokenType.SEMICOLON,
+            "Expected ';' after DOW condition."
+        );
+
+        List<Statement> body = parseStatementsUntil(
+            TokenType.ENDDO
+        );
+
+        consume(
+            TokenType.ENDDO,
+            "Expected ENDDO to close DOW loop."
+        );
+
+        consume(
+            TokenType.SEMICOLON,
+            "Expected ';' after ENDDO."
+        );
+
+        return new DoWhileStatement(
+            condition,
+            body
         );
     }
 
     private Expression expression() {
-        return term();
+        return comparison();
+    }
+
+    private Expression comparison() {
+
+        Expression expression = term();
+
+        while (match(
+                TokenType.GREATER_THAN,
+                TokenType.LESS_THAN,
+                TokenType.GREATER_THAN_OR_EQUAL,
+                TokenType.LESS_THAN_OR_EQUAL,
+                TokenType.NOT_EQUAL,
+                TokenType.ASSIGN
+        )) {
+
+            Token operator = previous();
+            Expression right = term();
+
+            expression = new BinaryExpression(
+                expression,
+                operator,
+                right
+            );
+        }
+
+        return expression;
     }
 
     private Expression term() {
+
         Expression expression = factor();
 
-        while (match(TokenType.PLUS, TokenType.MINUS)) {
+        while (match(
+                TokenType.PLUS,
+                TokenType.MINUS
+        )) {
+
             Token operator = previous();
             Expression right = factor();
 
-            expression = new BinaryExpression(expression, operator, right);
+            expression = new BinaryExpression(
+                expression,
+                operator,
+                right
+            );
         }
 
         return expression;
     }
 
     private Expression factor() {
+
         Expression expression = unary();
 
-        while (match(TokenType.MULTIPLY, TokenType.DIVIDE)) {
+        while (match(
+                TokenType.MULTIPLY,
+                TokenType.DIVIDE
+        )) {
+
             Token operator = previous();
             Expression right = unary();
 
-            expression = new BinaryExpression(expression, operator, right);
+            expression = new BinaryExpression(
+                expression,
+                operator,
+                right
+            );
         }
 
         return expression;
     }
 
     private Expression unary() {
-        if (match(TokenType.MINUS, TokenType.PLUS)) {
+
+        if (match(
+                TokenType.MINUS,
+                TokenType.PLUS
+        )) {
+
             Token operator = previous();
             Expression right = unary();
 
-            return new UnaryExpression(operator, right);
+            return new UnaryExpression(
+                operator,
+                right
+            );
         }
 
         return primary();
     }
 
     private Expression primary() {
+
         if (match(TokenType.INTEGER)) {
-            return new LiteralExpression(
-                Integer.parseInt(previous().getLexeme())
-            );
+            try {
+                return new LiteralExpression(
+                    Integer.parseInt(previous().getLexeme())
+                );
+            } catch (NumberFormatException exception) {
+                throw error(
+                    previous(),
+                    "Integer literal is outside the supported range."
+                );
+            }
         }
 
         if (match(TokenType.DECIMAL)) {
-            return new LiteralExpression(
-                Double.parseDouble(previous().getLexeme())
-            );
+            try {
+                return new LiteralExpression(
+                    Double.parseDouble(previous().getLexeme())
+                );
+            } catch (NumberFormatException exception) {
+                throw error(
+                    previous(),
+                    "Invalid decimal literal."
+                );
+            }
         }
 
         if (match(TokenType.STRING)) {
-            String value = previous().getLexeme();
-
             return new LiteralExpression(
-                value.substring(1, value.length() - 1)
+                previous().getLexeme()
             );
         }
 
         if (match(TokenType.IDENTIFIER)) {
-            return new VariableExpression(previous().getLexeme());
+            return new VariableExpression(
+                previous().getLexeme()
+            );
         }
 
         if (match(TokenType.LEFT_PAREN)) {
+
             Expression expression = expression();
 
             consume(
@@ -171,7 +384,21 @@ public class Parser {
             return expression;
         }
 
-        throw error(peek(), "Expected an expression.");
+        throw error(
+            peek(),
+            "Expected an expression."
+        );
+    }
+
+    private boolean checkAny(TokenType... types) {
+
+        for (TokenType type : types) {
+            if (check(type)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private boolean isAtEnd() {
@@ -187,6 +414,7 @@ public class Parser {
     }
 
     private Token advance() {
+
         if (!isAtEnd()) {
             current++;
         }
@@ -195,11 +423,13 @@ public class Parser {
     }
 
     private boolean check(TokenType type) {
-        return !isAtEnd() && peek().getType() == type;
+        return peek().getType() == type;
     }
 
     private boolean match(TokenType... types) {
+
         for (TokenType type : types) {
+
             if (check(type)) {
                 advance();
                 return true;
@@ -209,7 +439,10 @@ public class Parser {
         return false;
     }
 
-    private Token consume(TokenType type, String message) {
+    private Token consume(
+            TokenType type,
+            String message) {
+
         if (check(type)) {
             return advance();
         }
@@ -217,9 +450,14 @@ public class Parser {
         throw error(peek(), message);
     }
 
-    private ParseException error(Token token, String message) {
+    private ParseException error(
+            Token token,
+            String message) {
+
         return new ParseException(
-            message, token.getLine(), token.getColumn()
+            message,
+            token.getLine(),
+            token.getColumn()
         );
     }
 }
