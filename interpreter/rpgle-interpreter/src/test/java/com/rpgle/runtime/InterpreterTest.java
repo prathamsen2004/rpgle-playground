@@ -527,4 +527,271 @@ class InterpreterTest {
                 """)
         );
     }
-}
+
+    // Procedure execution tests
+
+    @Test
+    void shouldExecuteProcedureCall() {
+        assertEquals(
+            List.of("Hello from procedure"),
+            execute("""
+                DCL-PROC GREET;
+                    DSPLY 'Hello from procedure';
+                END-PROC;
+
+                GREET();
+                """)
+        );
+    }
+
+    @Test
+    void shouldCallProcedureDeclaredAfterCall() {
+        assertEquals(
+            List.of("LATE CALL"),
+            execute("""
+                GREET();
+
+                DCL-PROC GREET;
+                    DSPLY 'LATE CALL';
+                END-PROC;
+                """)
+        );
+    }
+
+    @Test
+    void shouldAccessAndUpdateParentVariableFromProcedure() {
+        assertEquals(
+            List.of("6"),
+            execute("""
+                DCL-S COUNT INT;
+                COUNT = 5;
+
+                DCL-PROC INCREMENT;
+                    COUNT = COUNT + 1;
+                END-PROC;
+
+                INCREMENT();
+                DSPLY COUNT;
+                """)
+        );
+    }
+
+    @Test
+    void shouldKeepProcedureLocalVariablesOutOfMainScope() {
+        assertThrows(
+            RuntimeException.class,
+            () -> execute("""
+                DCL-PROC LOCAL_WORK;
+                    DCL-S LOCAL_COUNT INT;
+                    LOCAL_COUNT = 10;
+                END-PROC;
+
+                LOCAL_WORK();
+                DSPLY LOCAL_COUNT;
+                """)
+        );
+    }
+
+    @Test
+    void shouldExecuteNestedProcedureCalls() {
+        assertEquals(
+            List.of("INNER EXECUTED"),
+            execute("""
+                DCL-PROC INNER_PROC;
+                    DSPLY 'INNER EXECUTED';
+                END-PROC;
+
+                DCL-PROC OUTER_PROC;
+                    INNER_PROC();
+                END-PROC;
+
+                OUTER_PROC();
+                """)
+        );
+    }
+    @Test
+    void shouldRejectUndefinedProcedure() {
+        assertThrows(
+            RuntimeException.class,
+            () -> execute("""
+                UNKNOWN_PROC();
+                """)
+        );
+    }
+
+    @Test
+    void shouldRejectDuplicateProcedureNamesRegardlessOfCase() {
+        assertThrows(
+            RuntimeException.class,
+            () -> execute("""
+                DCL-PROC GREET;
+                    DSPLY 'FIRST';
+                END-PROC;
+
+                DCL-PROC greet;
+                    DSPLY 'SECOND';
+                END-PROC;
+                """)
+        );
+    }
+
+    @Test
+    void shouldRestoreEnvironmentAfterProcedureFails() {
+        Interpreter interpreter = new Interpreter();
+
+        Program program = new Parser(
+            new Lexer("""
+                DCL-S COUNT INT;
+                COUNT = 5;
+
+                DCL-PROC FAIL_PROC;
+                    DSPLY UNKNOWN_VARIABLE;
+                END-PROC;
+
+                FAIL_PROC();
+                """).tokenize()
+        ).parseProgram();
+
+        assertThrows(
+            RuntimeException.class,
+            () -> interpreter.execute(program)
+        );
+
+        assertEquals(5, interpreter.getEnvironment().get("COUNT"));
+    }
+
+    @Test
+    void shouldCallProcedureRegardlessOfCase() {
+        assertEquals(
+            List.of("CASE INSENSITIVE"),
+            execute("""
+                DCL-PROC greet;
+                    DSPLY 'CASE INSENSITIVE';
+                END-PROC;
+
+                GREET();
+                """)
+        );
+    }
+
+    @Test
+    void shouldPassSingleArgumentToProcedure() {
+        assertEquals(
+            List.of("PRATHAM" + " ".repeat(13)),
+            execute("""
+                DCL-PROC GREET;
+                    DCL-PI GREET;
+                        NAME CHAR(20);
+                    END-PI;
+
+                    DSPLY NAME;
+                END-PROC;
+
+                GREET('PRATHAM');
+                """)
+        );
+    }
+
+    @Test
+    void shouldPassMultipleArgumentsToProcedure() {
+        assertEquals(
+            List.of("PRATHAM" + " ".repeat(13), "25"),
+            execute("""
+                DCL-S USER_NAME CHAR(20);
+                USER_NAME = 'PRATHAM';
+
+                DCL-PROC SHOW_USER;
+                    DCL-PI SHOW_USER;
+                        NAME CHAR(20);
+                        AGE INT;
+                    END-PI;
+
+                    DSPLY NAME;
+                    DSPLY AGE;
+                END-PROC;
+
+                SHOW_USER(USER_NAME, 25);
+                """)
+        );
+    }
+
+    @Test
+    void shouldRejectFewerProcedureArguments() {
+        assertThrows(
+            RuntimeException.class,
+            () -> execute("""
+                DCL-PROC SHOW_USER;
+                    DCL-PI SHOW_USER;
+                        NAME CHAR(20);
+                        AGE INT;
+                    END-PI;
+                END-PROC;
+
+                SHOW_USER('PRATHAM');
+                """)
+        );
+    }
+
+    @Test
+    void shouldRejectExtraProcedureArguments() {
+        assertThrows(
+            RuntimeException.class,
+            () -> execute("""
+                DCL-PROC GREET;
+                    DCL-PI GREET;
+                        NAME CHAR(20);
+                    END-PI;
+                END-PROC;
+
+                GREET('PRATHAM', 25);
+                """)
+        );
+    }
+    @Test
+    void shouldKeepCallerVariableUnchangedWhenParameterIsShadowed() {
+        assertEquals(
+            List.of("200", "100"),
+            execute("""
+                DCL-S COUNT INT;
+                COUNT = 100;
+
+                DCL-PROC CHANGE_COUNT;
+                    DCL-PI CHANGE_COUNT;
+                        COUNT INT;
+                    END-PI;
+
+                    COUNT = 200;
+                    DSPLY COUNT;
+                END-PROC;
+
+                CHANGE_COUNT(50);
+                DSPLY COUNT;
+                """)
+        );
+    }
+
+    @Test
+    void shouldPassOuterProcedureParameterToNestedProcedure() {
+        assertEquals(
+            List.of("42"),
+            execute("""
+                DCL-PROC INNER_PROC;
+                    DCL-PI INNER_PROC;
+                        VALUE INT;
+                    END-PI;
+
+                    DSPLY VALUE;
+                END-PROC;
+
+                DCL-PROC OUTER_PROC;
+                    DCL-PI OUTER_PROC;
+                        NUMBER INT;
+                    END-PI;
+
+                    INNER_PROC(NUMBER);
+                END-PROC;
+
+                OUTER_PROC(42);
+                """)
+        );
+    }}

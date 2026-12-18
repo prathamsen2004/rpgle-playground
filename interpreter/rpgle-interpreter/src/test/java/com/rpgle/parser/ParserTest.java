@@ -583,4 +583,165 @@ class ParserTest {
             () -> parse("DCL-S RATE ZONED;")
         );
     }
+
+    @Test
+    void shouldParseProcedureDeclaration() {
+        Program program = parse("""
+            DCL-PROC GREET;
+                DSPLY 'Hello';
+            END-PROC;
+            """);
+
+        assertEquals(1, program.getProcedures().size());
+        assertEquals("GREET", program.getProcedures().get(0).getName());
+        assertEquals(1, program.getProcedures().get(0).getBody().size());
+    }
+
+    @Test
+    void shouldParseEmptyProcedure() {
+        Program program = parse("""
+            DCL-PROC GREET;
+            END-PROC;
+            """);
+
+        assertEquals(1, program.getProcedures().size());
+        assertTrue(program.getProcedures().get(0).getBody().isEmpty());
+    }
+
+    @Test
+    void shouldParseProcedureCall() {
+        Program program = parse("GREET();");
+
+        assertEquals(1, program.getStatements().size());
+
+        com.rpgle.ast.statement.ProcedureCallStatement call =
+            assertInstanceOf(
+                com.rpgle.ast.statement.ProcedureCallStatement.class,
+                program.getStatements().get(0)
+            );
+
+        assertTrue(call.getArguments().isEmpty());
+    }
+
+    @Test
+    void shouldParseProcedureCallWithMultipleArguments() {
+        Program program = parse("GREET('Pratham', 25);");
+
+        com.rpgle.ast.statement.ProcedureCallStatement call =
+            assertInstanceOf(
+                com.rpgle.ast.statement.ProcedureCallStatement.class,
+                program.getStatements().get(0)
+            );
+
+        assertEquals(2, call.getArguments().size());
+
+        assertEquals(
+            "Pratham",
+            ((LiteralExpression) call.getArguments().get(0)).getValue()
+        );
+
+        assertEquals(
+            25,
+            ((LiteralExpression) call.getArguments().get(1)).getValue()
+        );
+    }
+
+    @Test
+    void shouldRejectTrailingCommaInProcedureArguments() {
+        assertThrows(
+            ParseException.class,
+            () -> parse("GREET('Pratham',);")
+        );
+    }
+    @Test
+    void shouldParseProcedureWithParameterInterface() {
+        Program program = parse("""
+            DCL-PROC GREET;
+                DCL-PI GREET;
+                    NAME CHAR(20);
+                END-PI;
+                DSPLY NAME;
+            END-PROC;
+            """);
+
+        assertEquals(1, program.getProcedures().size());
+        assertEquals(1, program.getProcedures().get(0).getParameters().size());
+        assertEquals("NAME", program.getProcedures().get(0)
+            .getParameters().get(0).getName().getLexeme());
+        assertEquals(TokenType.CHAR, program.getProcedures().get(0)
+            .getParameters().get(0).getDataType().getType());
+        assertEquals(20, program.getProcedures().get(0)
+            .getParameters().get(0).getDataType().getLength());
+        assertEquals(1, program.getProcedures().get(0).getBody().size());
+    }
+    @Test
+    void shouldRejectMismatchedProcedureInterfaceName() {
+        assertThrows(
+            ParseException.class,
+            () -> parse("""
+                DCL-PROC GREET;
+                    DCL-PI OTHER;
+                    END-PI;
+                END-PROC;
+                """)
+        );
+    }
+
+    @Test
+    void shouldRejectMissingEndPi() {
+        assertThrows(
+            ParseException.class,
+            () -> parse("""
+                DCL-PROC GREET;
+                    DCL-PI GREET;
+                        NAME CHAR(20);
+                END-PROC;
+                """)
+        );
+    }
+
+    @Test
+    void shouldRejectInvalidParameterDataType() {
+        assertThrows(
+            ParseException.class,
+            () -> parse("""
+                DCL-PROC GREET;
+                    DCL-PI GREET;
+                        NAME UNKNOWN;
+                    END-PI;
+                END-PROC;
+                """)
+        );
+    }
+
+    @Test
+    void shouldParseMultipleProcedureParameters() {
+        Program program = parse("""
+            DCL-PROC GREET;
+                DCL-PI GREET;
+                    NAME CHAR(20);
+                    AGE INT(10);
+                END-PI;
+            END-PROC;
+            """);
+
+        assertEquals(
+            2,
+            program.getProcedures().get(0).getParameters().size()
+        );
+    }
+
+    @Test
+    void shouldParseEmptyProcedureParameterInterface() {
+        Program program = parse("""
+            DCL-PROC GREET;
+                DCL-PI GREET;
+                END-PI;
+            END-PROC;
+            """);
+
+        assertTrue(
+            program.getProcedures().get(0).getParameters().isEmpty()
+        );
+    }
 }

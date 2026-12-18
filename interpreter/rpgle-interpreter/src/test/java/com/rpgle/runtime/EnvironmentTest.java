@@ -226,4 +226,72 @@ class EnvironmentTest {
 
         assertEquals(new BigDecimal("1.23"), environment.get("AMOUNT"));
     }
-}
+
+    @Test
+    void shouldReadVariableFromParentEnvironment() {
+        environment.declare("COUNT", TokenType.INT, 10);
+
+        Environment child = new Environment(environment);
+
+        assertEquals(10, child.get("COUNT"));
+    }
+
+    @Test
+    void shouldAllowChildVariableToShadowParentVariable() {
+        environment.declare("COUNT", TokenType.INT, 10);
+
+        Environment child = new Environment(environment);
+        child.declare("COUNT", TokenType.INT, 20);
+
+        assertEquals(20, child.get("COUNT"));
+        assertEquals(10, environment.get("COUNT"));
+    }
+
+    @Test
+    void shouldAssignShadowedVariableInChildEnvironment() {
+        environment.declare("COUNT", TokenType.INT, 10);
+
+        Environment child = new Environment(environment);
+        child.declare("COUNT", TokenType.INT, 20);
+
+        child.assign("COUNT", 30);
+
+        assertEquals(30, child.get("COUNT"));
+        assertEquals(10, environment.get("COUNT"));
+    }
+
+    @Test
+    void shouldAssignParentVariableWhenNoLocalVariableExists() {
+        environment.declare("COUNT", TokenType.INT, 10);
+
+        Environment child = new Environment(environment);
+        child.assign("COUNT", 40);
+
+        assertEquals(40, environment.get("COUNT"));
+        assertEquals(40, child.get("COUNT"));
+    }
+
+    @Test
+    void shouldRejectDuplicateDeclarationInSameChildEnvironment() {
+        Environment child = new Environment(environment);
+
+        child.declare("COUNT", TokenType.INT, 10);
+
+        assertThrows(
+            IllegalStateException.class,
+            () -> child.declare("COUNT", TokenType.INT, 20)
+        );
+    }
+
+    @Test
+    void shouldNotExposeChildVariableToParentEnvironment() {
+        Environment child = new Environment(environment);
+        child.declare("LOCAL_COUNT", TokenType.INT, 10);
+
+        assertFalse(environment.isDeclared("LOCAL_COUNT"));
+
+        assertThrows(
+            IllegalStateException.class,
+            () -> environment.get("LOCAL_COUNT")
+        );
+    }}

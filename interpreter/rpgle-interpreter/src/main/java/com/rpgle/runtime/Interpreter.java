@@ -1,6 +1,8 @@
 package com.rpgle.runtime;
 
 import com.rpgle.ast.Program;
+import com.rpgle.ast.ProcedureDeclaration;
+import com.rpgle.ast.ProcedureParameter;
 import com.rpgle.ast.expression.*;
 import com.rpgle.ast.statement.*;
 import com.rpgle.token.Token;
@@ -10,6 +12,9 @@ import java.math.BigDecimal;
 import java.math.MathContext;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 
 public class Interpreter {
@@ -22,6 +27,8 @@ public class Interpreter {
 
     private Environment environment;
     private final List<String> output = new ArrayList<>();
+    private final Map<String, ProcedureDeclaration> procedures =
+        new LinkedHashMap<>();
 
     private int loopIterations;
     private boolean hasExecuted;
@@ -58,6 +65,7 @@ public class Interpreter {
         output.clear();
         loopIterations = 0;
 
+        registerProcedures(program);
         executeStatements(program.getStatements());
 
         return List.copyOf(output);
@@ -89,11 +97,80 @@ public class Interpreter {
         } else if (statement instanceof DoWhileStatement doWhile) {
             executeDoWhile(doWhile);
 
+        } else if (statement instanceof ProcedureCallStatement call) {
+            executeProcedureCall(call);
+
         } else {
             throw new RuntimeException(
                 "Unsupported statement: "
                     + statement.getClass().getSimpleName()
             );
+        }
+    }
+
+    private void registerProcedures(Program program) {
+        procedures.clear();
+
+        for (ProcedureDeclaration procedure : program.getProcedures()) {
+            String key = procedure.getName().toUpperCase(Locale.ROOT);
+
+            if (procedures.putIfAbsent(key, procedure) != null) {
+                throw new RuntimeException(
+                    "Procedure '" + procedure.getName()
+                        + "' is already declared."
+                );
+            }
+        }
+    }
+
+    private void executeProcedureCall(ProcedureCallStatement call) {
+        String name = call.getProcedureName();
+        String key = name.toUpperCase(Locale.ROOT);
+
+        ProcedureDeclaration procedure = procedures.get(key);
+
+        if (procedure == null) {
+            throw new RuntimeException(
+                "Procedure '" + name + "' is not declared."
+            );
+        }
+
+        List<ProcedureParameter> parameters = procedure.getParameters();
+        List<Expression> arguments = call.getArguments();
+
+        if (arguments.size() != parameters.size()) {
+            throw new RuntimeException(
+                "Procedure '" + name + "' expects "
+                    + parameters.size() + " argument(s), but received "
+                    + arguments.size() + "."
+            );
+        }
+
+        // Evaluate arguments in the caller's environment.
+        List<Object> argumentValues = new ArrayList<>();
+
+        for (Expression argument : arguments) {
+            argumentValues.add(evaluate(argument));
+        }
+
+        Environment previousEnvironment = environment;
+        environment = new Environment(previousEnvironment);
+
+        try {
+            // Bind evaluated values to procedure parameters.
+            for (int i = 0; i < parameters.size(); i++) {
+                ProcedureParameter parameter = parameters.get(i);
+
+                environment.declare(
+                    parameter.getName().getLexeme(),
+                    parameter.getDataType(),
+                    argumentValues.get(i)
+                );
+            }
+
+            executeStatements(procedure.getBody());
+        } finally {
+            environment = previousEnvironment;
         }
     }
 

@@ -12,6 +12,15 @@ import java.util.Map;
 public class Environment {
 
     private final Map<String, Variable> variables = new LinkedHashMap<>();
+    private final Environment parent;
+
+    public Environment() {
+        this.parent = null;
+    }
+
+    public Environment(Environment parent) {
+        this.parent = parent;
+    }
 
     private static class Variable {
         private final DataTypeDescriptor descriptor;
@@ -49,36 +58,48 @@ public class Environment {
     }
 
     public Object get(String name) {
-        Variable variable = variables.get(normalize(name));
+        String key = normalize(name);
+        Variable variable = variables.get(key);
 
-        if (variable == null) {
-            throw new IllegalStateException(
-                "Variable '" + name + "' is not declared."
-            );
+        if (variable != null) {
+            return variable.value;
         }
 
-        return variable.value;
+        if (parent != null) {
+            return parent.get(name);
+        }
+
+        throw new IllegalStateException(
+            "Variable '" + name + "' is not declared."
+        );
     }
 
     public void assign(String name, Object value) {
         String key = normalize(name);
         Variable variable = variables.get(key);
 
-        if (variable == null) {
-            throw new IllegalStateException(
-                "Variable '" + name + "' is not declared."
+        if (variable != null) {
+            variable.value = validateValue(
+                name,
+                variable.descriptor,
+                value
             );
+            return;
         }
 
-        variable.value = validateValue(
-            name,
-            variable.descriptor,
-            value
+        if (parent != null && parent.isDeclared(name)) {
+            parent.assign(name, value);
+            return;
+        }
+
+        throw new IllegalStateException(
+            "Variable '" + name + "' is not declared."
         );
     }
 
     public boolean isDeclared(String name) {
-        return variables.containsKey(normalize(name));
+        return variables.containsKey(normalize(name))
+            || (parent != null && parent.isDeclared(name));
     }
 
     private Object defaultValue(DataTypeDescriptor descriptor) {

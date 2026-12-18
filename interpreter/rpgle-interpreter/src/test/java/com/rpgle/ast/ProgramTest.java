@@ -59,4 +59,50 @@ class ProgramTest {
                 () -> new Program(null)
         );
     }
-}
+
+    @Test
+    void shouldStoreProcedureDeclarations() {
+        ProcedureDeclaration procedure =
+            new ProcedureDeclaration("CalculateTotal", List.of());
+
+        Program program =
+            new Program(List.of(), List.of(procedure));
+
+        assertEquals(1, program.getProcedures().size());
+        assertSame(procedure, program.getProcedures().get(0));
+    }
+
+    @Test
+    void shouldInitializeEmptyProceduresWithExistingConstructor() {
+        Program program = new Program(List.of());
+
+        assertTrue(program.getProcedures().isEmpty());
+    }
+
+    @Test
+    void shouldMakeProcedureListImmutable() {
+        ProcedureDeclaration procedure =
+            new ProcedureDeclaration("TestProcedure", List.of());
+
+        List<ProcedureDeclaration> procedures =
+            new java.util.ArrayList<>(List.of(procedure));
+
+        Program program = new Program(List.of(), procedures);
+
+        procedures.clear();
+
+        assertEquals(1, program.getProcedures().size());
+
+        assertThrows(
+            UnsupportedOperationException.class,
+            () -> program.getProcedures().add(procedure)
+        );
+    }
+
+    @Test
+    void shouldRejectNullProcedureList() {
+        assertThrows(
+            NullPointerException.class,
+            () -> new Program(List.of(), null)
+        );
+    }}

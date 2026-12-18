@@ -2,6 +2,8 @@
 package com.rpgle.parser;
 
 import com.rpgle.ast.Program;
+import com.rpgle.ast.ProcedureDeclaration;
+import com.rpgle.ast.ProcedureParameter;
 import com.rpgle.ast.expression.BinaryExpression;
 import com.rpgle.ast.expression.Expression;
 import com.rpgle.ast.expression.LiteralExpression;
@@ -12,6 +14,7 @@ import com.rpgle.ast.statement.DisplayStatement;
 import com.rpgle.ast.statement.DataTypeDescriptor;
 import com.rpgle.ast.statement.DoWhileStatement;
 import com.rpgle.ast.statement.IfStatement;
+import com.rpgle.ast.statement.ProcedureCallStatement;
 import com.rpgle.ast.statement.Statement;
 import com.rpgle.ast.statement.VariableDeclarationStatement;
 import com.rpgle.errors.ParseException;
@@ -45,19 +48,140 @@ public class Parser {
     }
 
     public Program parseProgram() {
-        List<Statement> statements = parseStatementsUntil(
-            TokenType.EOF
-        );
+        List<Statement> statements = new ArrayList<>();
+        List<ProcedureDeclaration> procedures = new ArrayList<>();
 
-        return new Program(statements);
+        while (!isAtEnd()) {
+            if (match(TokenType.DCL_PROC)) {
+                procedures.add(procedureDeclaration());
+            } else {
+                statements.add(declarationOrStatement());
+            }
+        }
+
+        return new Program(statements, procedures);
     }
 
+    private ProcedureDeclaration procedureDeclaration() {
+        Token name = consume(
+            TokenType.IDENTIFIER,
+            "Expected procedure name after DCL-PROC."
+        );
+
+        consume(
+            TokenType.SEMICOLON,
+            "Expected ';' after procedure declaration."
+        );
+
+        List<ProcedureParameter> parameters =
+            new ArrayList<>();
+
+        if (match(TokenType.DCL_PI)) {
+            parameters = procedureParameterInterface(name);
+        }
+
+        List<Statement> body = parseStatementsUntil(
+            TokenType.END_PROC
+        );
+
+        consume(
+            TokenType.END_PROC,
+            "Expected END-PROC to close procedure."
+        );
+
+        consume(
+            TokenType.SEMICOLON,
+            "Expected ';' after END-PROC."
+        );
+
+        return new ProcedureDeclaration(
+            name.getLexeme(),
+            parameters,
+            body
+        );
+    }
+
+    private List<ProcedureParameter>
+            procedureParameterInterface(Token procedureName) {
+
+        Token interfaceName = consume(
+            TokenType.IDENTIFIER,
+            "Expected procedure name after DCL-PI."
+        );
+
+        if (!interfaceName.getLexeme().equalsIgnoreCase(
+                procedureName.getLexeme())) {
+            throw error(
+                interfaceName,
+                "DCL-PI name must match the procedure name."
+            );
+        }
+
+        consume(
+            TokenType.SEMICOLON,
+            "Expected ';' after DCL-PI name."
+        );
+
+        List<ProcedureParameter> parameters =
+            new ArrayList<>();
+
+        while (!check(TokenType.END_PI)) {
+
+            if (isAtEnd() || check(TokenType.END_PROC)) {
+                throw error(
+                    peek(),
+                    "Expected END-PI to close parameter interface."
+                );
+            }
+
+            Token parameterName = consume(
+                TokenType.IDENTIFIER,
+                "Expected parameter name in DCL-PI."
+            );
+
+            Token dataType = consumeDataType();
+
+            DataTypeDescriptor descriptor =
+                parseDataTypeDescriptor(dataType);
+
+            consume(
+                TokenType.SEMICOLON,
+                "Expected ';' after parameter declaration."
+            );
+
+            parameters.add(
+                new ProcedureParameter(
+                    parameterName,
+                    descriptor
+                )
+            );
+        }
+
+        consume(
+            TokenType.END_PI,
+            "Expected END-PI to close parameter interface."
+        );
+
+        consume(
+            TokenType.SEMICOLON,
+            "Expected ';' after END-PI."
+        );
+
+        return parameters;
+    }
     private List<Statement> parseStatementsUntil(
             TokenType... terminators) {
 
         List<Statement> statements = new ArrayList<>();
 
         while (!isAtEnd() && !checkAny(terminators)) {
+            if (check(TokenType.DCL_PROC)) {
+                throw error(
+                    peek(),
+                    "Nested procedure declarations are not supported."
+                );
+            }
+
             statements.add(declarationOrStatement());
         }
 
@@ -82,8 +206,14 @@ public class Parser {
         return doWhileStatement();
     }
 
-    // Recognize variable assignments.
+    // Recognize procedure calls and variable assignments.
     if (check(TokenType.IDENTIFIER)) {
+        if (current + 1 < tokens.size()
+                && tokens.get(current + 1).getType()
+                    == TokenType.LEFT_PAREN) {
+            return procedureCallStatement();
+        }
+
         return assignmentStatement();
     }
 
@@ -101,6 +231,40 @@ public class Parser {
         );
 
         Token dataType = consumeDataType();
+        DataTypeDescriptor descriptor =
+            parseDataTypeDescriptor(dataType);
+
+        Optional<Expression> initializer = Optional.empty();
+
+        if (match(TokenType.INZ)) {
+            consume(
+                TokenType.LEFT_PAREN,
+                "Expected '(' after INZ."
+            );
+
+            initializer = Optional.of(expression());
+
+            consume(
+                TokenType.RIGHT_PAREN,
+                "Expected ')' after INZ value."
+            );
+        }
+
+        consume(
+            TokenType.SEMICOLON,
+            "Expected ';' after variable declaration."
+        );
+
+        return new VariableDeclarationStatement(
+            name,
+            dataType,
+            descriptor,
+            initializer
+        );
+    }
+
+    private DataTypeDescriptor parseDataTypeDescriptor(
+            Token dataType) {
 
         Integer length = null;
         Integer precision = null;
@@ -163,43 +327,14 @@ public class Parser {
             throw error(dataType,
                 "PACKED and ZONED declarations require precision.");
         }
-        DataTypeDescriptor descriptor =
-            new DataTypeDescriptor(
-                dataType.getType(),
-                length,
-                precision,
-                scale
-            );
 
-        Optional<Expression> initializer = Optional.empty();
-
-        if (match(TokenType.INZ)) {
-            consume(
-                TokenType.LEFT_PAREN,
-                "Expected '(' after INZ."
-            );
-
-            initializer = Optional.of(expression());
-
-            consume(
-                TokenType.RIGHT_PAREN,
-                "Expected ')' after INZ value."
-            );
-        }
-
-        consume(
-            TokenType.SEMICOLON,
-            "Expected ';' after variable declaration."
-        );
-
-        return new VariableDeclarationStatement(
-            name,
-            dataType,
-            descriptor,
-            initializer
+        return new DataTypeDescriptor(
+            dataType.getType(),
+            length,
+            precision,
+            scale
         );
     }
-
     private Token consumeDataType() {
 
         if (match(
@@ -245,6 +380,39 @@ public class Parser {
             throw error(token, "Scale is out of range.");
         }
     }
+    private Statement procedureCallStatement() {
+
+        Token name = consume(
+            TokenType.IDENTIFIER,
+            "Expected procedure name."
+        );
+
+        consume(
+            TokenType.LEFT_PAREN,
+            "Expected '(' after procedure name."
+        );
+
+        List<Expression> arguments = new ArrayList<>();
+
+        if (!check(TokenType.RIGHT_PAREN)) {
+            do {
+                arguments.add(expression());
+            } while (match(TokenType.COMMA));
+        }
+
+        consume(
+            TokenType.RIGHT_PAREN,
+            "Expected ')' after procedure arguments."
+        );
+
+        consume(
+            TokenType.SEMICOLON,
+            "Expected ';' after procedure call."
+        );
+
+        return new ProcedureCallStatement(name.getLexeme(), arguments);
+    }
+
     private Statement assignmentStatement() {
 
         Token name = consume(
