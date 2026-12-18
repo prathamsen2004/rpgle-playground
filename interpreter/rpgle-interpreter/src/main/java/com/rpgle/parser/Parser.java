@@ -9,6 +9,7 @@ import com.rpgle.ast.expression.UnaryExpression;
 import com.rpgle.ast.expression.VariableExpression;
 import com.rpgle.ast.statement.AssignmentStatement;
 import com.rpgle.ast.statement.DisplayStatement;
+import com.rpgle.ast.statement.DataTypeDescriptor;
 import com.rpgle.ast.statement.DoWhileStatement;
 import com.rpgle.ast.statement.IfStatement;
 import com.rpgle.ast.statement.Statement;
@@ -17,6 +18,7 @@ import com.rpgle.errors.ParseException;
 import com.rpgle.token.Token;
 import com.rpgle.token.TokenType;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -100,6 +102,91 @@ public class Parser {
 
         Token dataType = consumeDataType();
 
+        Integer length = null;
+        Integer precision = null;
+        Integer scale = null;
+
+        if (match(TokenType.LEFT_PAREN)) {
+
+            Token firstNumber = consume(
+                TokenType.INTEGER,
+                "Expected numeric length or precision."
+            );
+
+            int firstValue = parsePositiveNumber(firstNumber);
+
+            if (dataType.getType() == TokenType.PACKED
+                    || dataType.getType() == TokenType.ZONED) {
+
+                precision = firstValue;
+
+                if (precision > 63) {
+                    throw error(firstNumber,
+                        "Precision cannot exceed 63.");
+                }
+
+                if (match(TokenType.COLON)) {
+                    Token scaleToken = consume(
+                        TokenType.INTEGER,
+                        "Expected scale after ':'."
+                    );
+                    scale = parseNonNegativeNumber(scaleToken);
+                } else {
+                    scale = 0;
+                }
+
+                if (scale > precision) {
+                    throw error(firstNumber,
+                        "Scale cannot exceed precision.");
+                }
+
+            } else {
+                length = firstValue;
+            }
+
+            consume(
+                TokenType.RIGHT_PAREN,
+                "Expected ')' after data type parameters."
+            );
+        }
+
+        if ((dataType.getType() == TokenType.CHAR
+                || dataType.getType() == TokenType.VARCHAR)
+                && length == null) {
+            throw error(dataType,
+                "CHAR and VARCHAR declarations require a length.");
+        }
+
+        if ((dataType.getType() == TokenType.PACKED
+                || dataType.getType() == TokenType.ZONED)
+                && precision == null) {
+            throw error(dataType,
+                "PACKED and ZONED declarations require precision.");
+        }
+        DataTypeDescriptor descriptor =
+            new DataTypeDescriptor(
+                dataType.getType(),
+                length,
+                precision,
+                scale
+            );
+
+        Optional<Expression> initializer = Optional.empty();
+
+        if (match(TokenType.INZ)) {
+            consume(
+                TokenType.LEFT_PAREN,
+                "Expected '(' after INZ."
+            );
+
+            initializer = Optional.of(expression());
+
+            consume(
+                TokenType.RIGHT_PAREN,
+                "Expected ')' after INZ value."
+            );
+        }
+
         consume(
             TokenType.SEMICOLON,
             "Expected ';' after variable declaration."
@@ -108,7 +195,8 @@ public class Parser {
         return new VariableDeclarationStatement(
             name,
             dataType,
-            Optional.empty()
+            descriptor,
+            initializer
         );
     }
 
@@ -117,7 +205,9 @@ public class Parser {
         if (match(
                 TokenType.INT,
                 TokenType.CHAR,
-                TokenType.VARCHAR
+                TokenType.VARCHAR,
+                TokenType.PACKED,
+                TokenType.ZONED
         )) {
             return previous();
         }
@@ -128,6 +218,33 @@ public class Parser {
         );
     }
 
+    private int parsePositiveNumber(Token token) {
+        try {
+            int value = Integer.parseInt(token.getLexeme());
+
+            if (value <= 0) {
+                throw error(token, "Value must be greater than zero.");
+            }
+
+            return value;
+        } catch (NumberFormatException exception) {
+            throw error(token, "Numeric parameter is out of range.");
+        }
+    }
+
+    private int parseNonNegativeNumber(Token token) {
+        try {
+            int value = Integer.parseInt(token.getLexeme());
+
+            if (value < 0) {
+                throw error(token, "Scale cannot be negative.");
+            }
+
+            return value;
+        } catch (NumberFormatException exception) {
+            throw error(token, "Scale is out of range.");
+        }
+    }
     private Statement assignmentStatement() {
 
         Token name = consume(
@@ -350,7 +467,7 @@ public class Parser {
         if (match(TokenType.DECIMAL)) {
             try {
                 return new LiteralExpression(
-                    Double.parseDouble(previous().getLexeme())
+                    new BigDecimal(previous().getLexeme())
                 );
             } catch (NumberFormatException exception) {
                 throw error(

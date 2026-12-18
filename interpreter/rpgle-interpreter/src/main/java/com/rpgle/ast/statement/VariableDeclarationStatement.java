@@ -7,33 +7,44 @@ import com.rpgle.token.Token;
 import java.util.Objects;
 import java.util.Optional;
 
-/**
- * Represents a variable declaration in an RPGLE program.
- *
- * Example: DCL-S AGE INT;
- */
 public class VariableDeclarationStatement implements Statement {
 
     private final Token name;
     private final Token dataType;
+    private final DataTypeDescriptor dataTypeDescriptor;
     private final Optional<Expression> initializer;
 
+    // Backward-compatible constructor.
     public VariableDeclarationStatement(
             Token name,
             Token dataType,
             Optional<Expression> initializer) {
 
-        this.name = Objects.requireNonNull(
-            name, "Variable name token cannot be null."
+        this(
+            name,
+            dataType,
+            new DataTypeDescriptor(
+                dataType.getType(),
+                null,
+                null,
+                null
+            ),
+            initializer
         );
+    }
 
-        this.dataType = Objects.requireNonNull(
-            dataType, "Data type token cannot be null."
-        );
+    // Constructor with complete data type information.
+    public VariableDeclarationStatement(
+            Token name,
+            Token dataType,
+            DataTypeDescriptor dataTypeDescriptor,
+            Optional<Expression> initializer) {
 
-        this.initializer = Objects.requireNonNull(
-            initializer, "Initializer cannot be null."
-        );
+        this.name = Objects.requireNonNull(name);
+        this.dataType = Objects.requireNonNull(dataType);
+        this.dataTypeDescriptor =
+            Objects.requireNonNull(dataTypeDescriptor);
+        this.initializer = Objects.requireNonNull(initializer);
     }
 
     public Token getName() {
@@ -42,6 +53,10 @@ public class VariableDeclarationStatement implements Statement {
 
     public Token getDataType() {
         return dataType;
+    }
+
+    public DataTypeDescriptor getDataTypeDescriptor() {
+        return dataTypeDescriptor;
     }
 
     public Optional<Expression> getInitializer() {

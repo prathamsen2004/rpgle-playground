@@ -1,4 +1,3 @@
-
 package com.rpgle.runtime;
 
 import com.rpgle.ast.Program;
@@ -7,19 +6,16 @@ import com.rpgle.ast.statement.*;
 import com.rpgle.token.Token;
 import com.rpgle.token.TokenType;
 
+import java.math.BigDecimal;
+import java.math.MathContext;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-/**
- * Executes the supported RPGLE AST.
- *
- * Each execution receives an independent runtime environment.
- * An injected environment is used for the first execution only.
- */
 public class Interpreter {
 
     private static final int DEFAULT_MAX_LOOP_ITERATIONS = 100_000;
+    private static final MathContext DIVISION_CONTEXT = MathContext.DECIMAL128;
 
     private final Environment initialEnvironment;
     private final int maxLoopIterations;
@@ -51,12 +47,6 @@ public class Interpreter {
         this.environment = environment;
     }
 
-    /**
-     * Executes a complete program in an independent environment.
-     *
-     * The injected environment is used only for the first execution.
-     * Every subsequent execution starts with a fresh environment.
-     */
     public List<String> execute(Program program) {
         Objects.requireNonNull(program, "Program cannot be null.");
 
@@ -65,7 +55,6 @@ public class Interpreter {
             : initialEnvironment;
 
         hasExecuted = true;
-
         output.clear();
         loopIterations = 0;
 
@@ -74,9 +63,6 @@ public class Interpreter {
         return List.copyOf(output);
     }
 
-    /**
-     * Returns the environment used by the latest execution.
-     */
     public Environment getEnvironment() {
         return environment;
     }
@@ -88,7 +74,6 @@ public class Interpreter {
     }
 
     private void executeStatement(Statement statement) {
-
         if (statement instanceof VariableDeclarationStatement declaration) {
             executeDeclaration(declaration);
 
@@ -96,8 +81,7 @@ public class Interpreter {
             executeAssignment(assignment);
 
         } else if (statement instanceof DisplayStatement display) {
-            Object value = evaluate(display.getExpression());
-            output.add(formatValue(value));
+            output.add(formatValue(evaluate(display.getExpression())));
 
         } else if (statement instanceof IfStatement ifStatement) {
             executeIf(ifStatement);
@@ -123,19 +107,28 @@ public class Interpreter {
             .map(this::evaluate)
             .orElse(null);
 
-        environment.declare(name, type, initialValue);
+        environment.declare(
+            name,
+            declaration.getDataTypeDescriptor(),
+            initialValue
+        );
     }
 
     private void executeAssignment(AssignmentStatement assignment) {
-
         String name = assignment.getTarget().getName();
         Object value = evaluate(assignment.getValue());
 
-        environment.assign(name, value);
+        try {
+            environment.assign(name, value);
+        } catch (IllegalStateException | IllegalArgumentException exception) {
+            throw new RuntimeException(
+                exception.getMessage(),
+                exception
+            );
+        }
     }
 
     private void executeIf(IfStatement statement) {
-
         boolean condition = requireBoolean(
             evaluate(statement.getCondition()),
             "IF condition"
@@ -149,7 +142,6 @@ public class Interpreter {
     }
 
     private void executeDoWhile(DoWhileStatement statement) {
-
         while (requireBoolean(
                 evaluate(statement.getCondition()),
                 "DOW condition")) {
@@ -166,7 +158,6 @@ public class Interpreter {
     }
 
     private Object evaluate(Expression expression) {
-
         try {
             if (expression instanceof LiteralExpression literal) {
                 return literal.getValue();
@@ -198,15 +189,14 @@ public class Interpreter {
     }
 
     private Object evaluateUnary(UnaryExpression expression) {
-
         Object value = evaluate(expression.getRight());
         TokenType operator = expression.getOperator().getType();
 
-        double number = requireNumber(value, "Unary expression");
+        BigDecimal number = requireNumber(value, "Unary expression");
 
         return switch (operator) {
             case PLUS -> number;
-            case MINUS -> -number;
+            case MINUS -> number.negate();
             default -> throw new RuntimeException(
                 "Unsupported unary operator: " + operator
             );
@@ -214,43 +204,30 @@ public class Interpreter {
     }
 
     private Object evaluateBinary(BinaryExpression expression) {
-
         Object left = evaluate(expression.getLeft());
         Object right = evaluate(expression.getRight());
 
         Token operator = expression.getOperator();
 
         return switch (operator.getType()) {
-
             case PLUS -> add(left, right);
 
             case MINUS ->
                 requireNumber(left, "Subtraction")
-                    - requireNumber(right, "Subtraction");
+                    .subtract(requireNumber(right, "Subtraction"));
 
             case MULTIPLY ->
                 requireNumber(left, "Multiplication")
-                    * requireNumber(right, "Multiplication");
+                    .multiply(requireNumber(right, "Multiplication"));
 
             case DIVIDE -> divide(left, right);
 
-            case GREATER_THAN ->
-                compare(left, right) > 0;
-
-            case LESS_THAN ->
-                compare(left, right) < 0;
-
-            case GREATER_THAN_OR_EQUAL ->
-                compare(left, right) >= 0;
-
-            case LESS_THAN_OR_EQUAL ->
-                compare(left, right) <= 0;
-
-            case NOT_EQUAL ->
-                !valuesEqual(left, right);
-
-            case ASSIGN, EQUAL ->
-                valuesEqual(left, right);
+            case GREATER_THAN -> compare(left, right) > 0;
+            case LESS_THAN -> compare(left, right) < 0;
+            case GREATER_THAN_OR_EQUAL -> compare(left, right) >= 0;
+            case LESS_THAN_OR_EQUAL -> compare(left, right) <= 0;
+            case NOT_EQUAL -> !valuesEqual(left, right);
+            case ASSIGN, EQUAL -> valuesEqual(left, right);
 
             default -> throw new RuntimeException(
                 "Unsupported binary operator: " + operator.getLexeme()
@@ -259,33 +236,38 @@ public class Interpreter {
     }
 
     private Object add(Object left, Object right) {
-
         if (left instanceof String && right instanceof String) {
             return (String) left + right;
         }
 
         return requireNumber(left, "Addition")
-            + requireNumber(right, "Addition");
+            .add(requireNumber(right, "Addition"));
     }
 
     private Object divide(Object left, Object right) {
+        BigDecimal divisor = requireNumber(right, "Division");
 
-        double divisor = requireNumber(right, "Division");
-
-        if (divisor == 0.0) {
+        if (divisor.compareTo(BigDecimal.ZERO) == 0) {
             throw new RuntimeException("Division by zero.");
         }
 
-        return requireNumber(left, "Division") / divisor;
+        return requireNumber(left, "Division")
+            .divide(divisor, DIVISION_CONTEXT);
     }
 
-    private double requireNumber(Object value, String operation) {
+    private BigDecimal requireNumber(Object value, String operation) {
+        if (value instanceof BigDecimal decimal) {
+            return decimal;
+        }
 
         if (value instanceof Number number) {
-            double result = number.doubleValue();
-
-            if (Double.isFinite(result)) {
-                return result;
+            try {
+                return new BigDecimal(number.toString());
+            } catch (NumberFormatException exception) {
+                throw new RuntimeException(
+                    operation + " requires valid numeric values.",
+                    exception
+                );
             }
         }
 
@@ -295,12 +277,9 @@ public class Interpreter {
     }
 
     private int compare(Object left, Object right) {
-
         if (left instanceof Number && right instanceof Number) {
-            return Double.compare(
-                ((Number) left).doubleValue(),
-                ((Number) right).doubleValue()
-            );
+            return requireNumber(left, "Comparison")
+                .compareTo(requireNumber(right, "Comparison"));
         }
 
         if (left instanceof String && right instanceof String) {
@@ -313,19 +292,15 @@ public class Interpreter {
     }
 
     private boolean valuesEqual(Object left, Object right) {
-
         if (left instanceof Number && right instanceof Number) {
-            return Double.compare(
-                ((Number) left).doubleValue(),
-                ((Number) right).doubleValue()
-            ) == 0;
+            return requireNumber(left, "Equality")
+                .compareTo(requireNumber(right, "Equality")) == 0;
         }
 
         return Objects.equals(left, right);
     }
 
     private boolean requireBoolean(Object value, String context) {
-
         if (value instanceof Boolean result) {
             return result;
         }
@@ -336,6 +311,9 @@ public class Interpreter {
     }
 
     private String formatValue(Object value) {
+        if (value instanceof BigDecimal decimal) {
+            return decimal.stripTrailingZeros().toPlainString();
+        }
 
         if (value instanceof Double number
                 && number == Math.rint(number)

@@ -14,7 +14,6 @@ class LexerTest {
     @Test
     void shouldRecognizeInteger() {
         Lexer lexer = new Lexer("123");
-
         List<Token> tokens = lexer.tokenize();
 
         assertEquals(TokenType.INTEGER, tokens.get(0).getType());
@@ -24,7 +23,6 @@ class LexerTest {
     @Test
     void shouldRecognizeDecimal() {
         Lexer lexer = new Lexer("12.50");
-
         List<Token> tokens = lexer.tokenize();
 
         assertEquals(TokenType.DECIMAL, tokens.get(0).getType());
@@ -34,7 +32,6 @@ class LexerTest {
     @Test
     void shouldRecognizeString() {
         Lexer lexer = new Lexer("'Pratham'");
-
         List<Token> tokens = lexer.tokenize();
 
         assertEquals(TokenType.STRING, tokens.get(0).getType());
@@ -44,7 +41,6 @@ class LexerTest {
     @Test
     void shouldRecognizeIdentifier() {
         Lexer lexer = new Lexer("CUSTOMER");
-
         List<Token> tokens = lexer.tokenize();
 
         assertEquals(TokenType.IDENTIFIER, tokens.get(0).getType());
@@ -54,7 +50,6 @@ class LexerTest {
     @Test
     void shouldRecognizeAssignmentOperator() {
         Lexer lexer = new Lexer("=");
-
         List<Token> tokens = lexer.tokenize();
 
         assertEquals(TokenType.ASSIGN, tokens.get(0).getType());
@@ -63,19 +58,17 @@ class LexerTest {
     @Test
     void shouldAlwaysEndWithEof() {
         Lexer lexer = new Lexer("123");
-
         List<Token> tokens = lexer.tokenize();
 
         assertEquals(
-                TokenType.EOF,
-                tokens.get(tokens.size() - 1).getType()
+            TokenType.EOF,
+            tokens.get(tokens.size() - 1).getType()
         );
     }
 
     @Test
     void shouldIgnoreFreeFormatDirective() {
         Lexer lexer = new Lexer("**FREE\nDSPLY 'Hello';");
-
         List<Token> tokens = lexer.tokenize();
 
         assertEquals(TokenType.DSPLY, tokens.get(0).getType());
@@ -86,7 +79,6 @@ class LexerTest {
     @Test
     void shouldRecognizeDclSAsSingleKeyword() {
         Lexer lexer = new Lexer("DCL-S NAME VARCHAR(30);");
-
         List<Token> tokens = lexer.tokenize();
 
         assertEquals(TokenType.DCL_S, tokens.get(0).getType());
@@ -96,7 +88,6 @@ class LexerTest {
     @Test
     void shouldPreserveMinusOperator() {
         Lexer lexer = new Lexer("A - B");
-
         List<Token> tokens = lexer.tokenize();
 
         assertEquals(TokenType.IDENTIFIER, tokens.get(0).getType());
@@ -118,7 +109,6 @@ class LexerTest {
     @Test
     void shouldTrackTokenStartAndEndPositions() {
         Lexer lexer = new Lexer("DSPLY 'Hi';");
-
         List<Token> tokens = lexer.tokenize();
 
         assertEquals(1, tokens.get(0).getLine());
@@ -136,7 +126,6 @@ class LexerTest {
     @Test
     void shouldTrackPositionsAcrossMultipleLines() {
         Lexer lexer = new Lexer("'A\nB'");
-
         List<Token> tokens = lexer.tokenize();
 
         Token stringToken = tokens.get(0);
@@ -168,7 +157,10 @@ class LexerTest {
         Lexer lexer = new Lexer("A >= B");
         List<Token> tokens = lexer.tokenize();
 
-        assertEquals(TokenType.GREATER_THAN_OR_EQUAL, tokens.get(1).getType());
+        assertEquals(
+            TokenType.GREATER_THAN_OR_EQUAL,
+            tokens.get(1).getType()
+        );
     }
 
     @Test
@@ -176,15 +168,77 @@ class LexerTest {
         Lexer lexer = new Lexer("A <= B");
         List<Token> tokens = lexer.tokenize();
 
-        assertEquals(TokenType.LESS_THAN_OR_EQUAL, tokens.get(1).getType());
+        assertEquals(
+            TokenType.LESS_THAN_OR_EQUAL,
+            tokens.get(1).getType()
+        );
     }
-        @Test
+
+    @Test
     void shouldTokenizeNotEqualOperator() {
         Lexer lexer = new Lexer("A <> B");
         List<Token> tokens = lexer.tokenize();
 
         assertEquals(TokenType.IDENTIFIER, tokens.get(0).getType());
         assertEquals(TokenType.NOT_EQUAL, tokens.get(1).getType());
+        assertEquals(TokenType.IDENTIFIER, tokens.get(2).getType());
+    }
+
+    // New tests
+
+    @Test
+    void shouldRecognizePackedZonedAndInzKeywords() {
+        Lexer lexer = new Lexer("PACKED ZONED INZ");
+        List<Token> tokens = lexer.tokenize();
+
+        assertEquals(TokenType.PACKED, tokens.get(0).getType());
+        assertEquals(TokenType.ZONED, tokens.get(1).getType());
+        assertEquals(TokenType.INZ, tokens.get(2).getType());
+    }
+
+    @Test
+    void shouldRecognizeColon() {
+        Lexer lexer = new Lexer("9:2");
+        List<Token> tokens = lexer.tokenize();
+
+        assertEquals(TokenType.INTEGER, tokens.get(0).getType());
+        assertEquals(TokenType.COLON, tokens.get(1).getType());
+        assertEquals(TokenType.INTEGER, tokens.get(2).getType());
+    }
+
+    @Test
+    void shouldIgnoreSingleLineComments() {
+        Lexer lexer = new Lexer(
+            "DSPLY 'Hello'; // this is a comment\nDSPLY 'World';"
+        );
+
+        List<Token> tokens = lexer.tokenize();
+
+        assertEquals(TokenType.DSPLY, tokens.get(0).getType());
+        assertEquals(TokenType.STRING, tokens.get(1).getType());
+        assertEquals(TokenType.SEMICOLON, tokens.get(2).getType());
+
+        assertEquals(TokenType.DSPLY, tokens.get(3).getType());
+        assertEquals(TokenType.STRING, tokens.get(4).getType());
+        assertEquals(TokenType.SEMICOLON, tokens.get(5).getType());
+    }
+
+    @Test
+    void shouldRecognizeEscapedApostropheInString() {
+        Lexer lexer = new Lexer("'DON''T'");
+        List<Token> tokens = lexer.tokenize();
+
+        assertEquals(TokenType.STRING, tokens.get(0).getType());
+        assertEquals("DON'T", tokens.get(0).getLexeme());
+    }
+
+    @Test
+    void shouldPreserveDivisionOperator() {
+        Lexer lexer = new Lexer("A / B");
+        List<Token> tokens = lexer.tokenize();
+
+        assertEquals(TokenType.IDENTIFIER, tokens.get(0).getType());
+        assertEquals(TokenType.DIVIDE, tokens.get(1).getType());
         assertEquals(TokenType.IDENTIFIER, tokens.get(2).getType());
     }
 }

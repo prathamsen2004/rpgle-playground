@@ -1,6 +1,8 @@
 
 package com.rpgle.runtime;
 
+import com.rpgle.ast.statement.DataTypeDescriptor;
+import java.math.BigDecimal;
 import com.rpgle.token.TokenType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -101,5 +103,127 @@ class EnvironmentTest {
         environment.assign("Count", 25);
 
         assertEquals(25, environment.get("COUNT"));
+    }
+
+    @Test
+    void shouldDeclarePackedWithScaledZeroDefault() {
+        DataTypeDescriptor descriptor =
+            new DataTypeDescriptor(TokenType.PACKED, null, 7, 2);
+
+        environment.declare("AMOUNT", descriptor, null);
+
+        assertEquals(new BigDecimal("0.00"), environment.get("AMOUNT"));
+    }
+
+    @Test
+    void shouldDeclareZonedWithScaledZeroDefault() {
+        DataTypeDescriptor descriptor =
+            new DataTypeDescriptor(TokenType.ZONED, null, 5, 2);
+
+        environment.declare("RATE", descriptor, null);
+
+        assertEquals(new BigDecimal("0.00"), environment.get("RATE"));
+    }
+
+    @Test
+    void shouldInitializePackedWithValidDecimal() {
+        DataTypeDescriptor descriptor =
+            new DataTypeDescriptor(TokenType.PACKED, null, 7, 2);
+
+        environment.declare(
+            "AMOUNT", descriptor, new BigDecimal("12345.67")
+        );
+
+        assertEquals(new BigDecimal("12345.67"), environment.get("AMOUNT"));
+    }
+
+    @Test
+    void shouldAssignValidZonedDecimal() {
+        DataTypeDescriptor descriptor =
+            new DataTypeDescriptor(TokenType.ZONED, null, 7, 2);
+
+        environment.declare("RATE", descriptor, null);
+        environment.assign("RATE", new BigDecimal("123.45"));
+
+        assertEquals(new BigDecimal("123.45"), environment.get("RATE"));
+    }
+
+    @Test
+    void shouldRejectDecimalExceedingPrecision() {
+        DataTypeDescriptor descriptor =
+            new DataTypeDescriptor(TokenType.PACKED, null, 5, 2);
+
+        environment.declare("AMOUNT", descriptor, null);
+
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> environment.assign("AMOUNT", new BigDecimal("1234.56"))
+        );
+    }
+
+    @Test
+    void shouldRejectDecimalRequiringRounding() {
+        DataTypeDescriptor descriptor =
+            new DataTypeDescriptor(TokenType.PACKED, null, 7, 2);
+
+        environment.declare("AMOUNT", descriptor, null);
+
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> environment.assign("AMOUNT", new BigDecimal("12.345"))
+        );
+    }
+
+    @Test
+    void shouldAcceptSmallFractionAtMaximumScale() {
+        DataTypeDescriptor descriptor =
+            new DataTypeDescriptor(TokenType.PACKED, null, 3, 3);
+
+        environment.declare("AMOUNT", descriptor, new BigDecimal("0.001"));
+
+        assertEquals(new BigDecimal("0.001"), environment.get("AMOUNT"));
+    }
+
+    @Test
+    void shouldAcceptMaximumPositivePrecisionValue() {
+        DataTypeDescriptor descriptor =
+            new DataTypeDescriptor(TokenType.PACKED, null, 5, 2);
+
+        environment.declare("AMOUNT", descriptor, new BigDecimal("999.99"));
+
+        assertEquals(new BigDecimal("999.99"), environment.get("AMOUNT"));
+    }
+
+    @Test
+    void shouldAcceptMaximumNegativePrecisionValue() {
+        DataTypeDescriptor descriptor =
+            new DataTypeDescriptor(TokenType.PACKED, null, 5, 2);
+
+        environment.declare("AMOUNT", descriptor, new BigDecimal("-999.99"));
+
+        assertEquals(new BigDecimal("-999.99"), environment.get("AMOUNT"));
+    }
+
+    @Test
+    void shouldRejectValueExceedingIntegerPrecisionBoundary() {
+        DataTypeDescriptor descriptor =
+            new DataTypeDescriptor(TokenType.PACKED, null, 5, 2);
+
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> environment.declare(
+                "AMOUNT", descriptor, new BigDecimal("1000.00")
+            )
+        );
+    }
+
+    @Test
+    void shouldAcceptExtraTrailingZerosWithoutRounding() {
+        DataTypeDescriptor descriptor =
+            new DataTypeDescriptor(TokenType.PACKED, null, 5, 2);
+
+        environment.declare("AMOUNT", descriptor, new BigDecimal("1.2300"));
+
+        assertEquals(new BigDecimal("1.23"), environment.get("AMOUNT"));
     }
 }

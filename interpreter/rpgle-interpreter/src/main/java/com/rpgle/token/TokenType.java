@@ -1,3 +1,4 @@
+
 package com.rpgle.token;
 
 public enum TokenType {
@@ -17,6 +18,9 @@ public enum TokenType {
     VARCHAR,
     CHAR,
     INT,
+    PACKED,
+    ZONED,
+    INZ,
     DSPLY,
     IF,
     ELSE,
@@ -41,5 +45,6 @@ public enum TokenType {
     LEFT_PAREN,
     RIGHT_PAREN,
     COMMA,
+    COLON,
     SEMICOLON
 }

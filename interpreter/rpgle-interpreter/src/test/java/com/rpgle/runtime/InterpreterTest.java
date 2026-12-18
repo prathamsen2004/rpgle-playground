@@ -265,4 +265,154 @@ class InterpreterTest {
         );
     }
 
+
+    @Test
+    void shouldPadDefaultCharValueToDeclaredLength() {
+        assertEquals(
+            List.of("     "),
+            execute("""
+                DCL-S NAME CHAR(5);
+                DSPLY NAME;
+                """)
+        );
+    }
+
+    @Test
+    void shouldPadCharInitializerToDeclaredLength() {
+        assertEquals(
+            List.of("ABC  "),
+            execute("""
+                DCL-S NAME CHAR(5) INZ('ABC');
+                DSPLY NAME;
+                """)
+        );
+    }
+
+    @Test
+    void shouldPadCharAssignmentToDeclaredLength() {
+        assertEquals(
+            List.of("XY   "),
+            execute("""
+                DCL-S NAME CHAR(5);
+                NAME = 'XY';
+                DSPLY NAME;
+                """)
+        );
+    }
+
+    @Test
+    void shouldNotPadVarcharValue() {
+        assertEquals(
+            List.of("ABC"),
+            execute("""
+                DCL-S NAME VARCHAR(5) INZ('ABC');
+                DSPLY NAME;
+                """)
+        );
+    }
+
+    @Test
+    void shouldRejectStringLongerThanDeclaredLength() {
+        assertThrows(
+            RuntimeException.class,
+            () -> execute("""
+                DCL-S NAME VARCHAR(5);
+                NAME = 'TOOLONG';
+                """)
+        );
+    }
+
+    @Test
+    void shouldPreserveExactDecimalAddition() {
+        assertEquals(
+            List.of("0.3"),
+            execute("DSPLY 0.1 + 0.2;")
+        );
+    }
+
+    @Test
+    void shouldPreserveExactDecimalMultiplication() {
+        assertEquals(
+            List.of("0.02"),
+            execute("DSPLY 0.1 * 0.2;")
+        );
+    }
+
+    @Test
+    void shouldCompareDecimalValuesCorrectly() {
+        assertEquals(
+            List.of("TRUE"),
+            execute("""
+                IF 0.1 + 0.2 = 0.3;
+                    DSPLY 'TRUE';
+                ELSE;
+                    DSPLY 'FALSE';
+                ENDIF;
+                """)
+        );
+    }
+
+    @Test
+    void shouldPerformDecimalDivision() {
+        assertEquals(
+            List.of("0.5"),
+            execute("DSPLY 1.0 / 2.0;")
+        );
+    }
+
+    @Test
+    void shouldExecutePackedDeclarationWithDefaultValue() {
+        assertEquals(
+            List.of("0"),
+            execute("""
+                DCL-S AMOUNT PACKED(7:2);
+                DSPLY AMOUNT;
+                """)
+        );
+    }
+
+    @Test
+    void shouldInitializeAndDisplayPackedDecimal() {
+        assertEquals(
+            List.of("123.45"),
+            execute("""
+                DCL-S AMOUNT PACKED(7:2) INZ(123.45);
+                DSPLY AMOUNT;
+                """)
+        );
+    }
+
+    @Test
+    void shouldExecuteZonedDecimalArithmetic() {
+        assertEquals(
+            List.of("12.75"),
+            execute("""
+                DCL-S RATE ZONED(7:2);
+                RATE = 10.25 + 2.50;
+                DSPLY RATE;
+                """)
+        );
+    }
+
+    @Test
+    void shouldRejectPackedPrecisionOverflow() {
+        assertThrows(
+            RuntimeException.class,
+            () -> execute("""
+                DCL-S AMOUNT PACKED(5:2);
+                AMOUNT = 1234.56;
+                """)
+        );
+    }
+
+    @Test
+    void shouldRejectZonedScaleOverflow() {
+        assertThrows(
+            RuntimeException.class,
+            () -> execute("""
+                DCL-S RATE ZONED(7:2);
+                RATE = 1.234;
+                """)
+        );
+    }
 }

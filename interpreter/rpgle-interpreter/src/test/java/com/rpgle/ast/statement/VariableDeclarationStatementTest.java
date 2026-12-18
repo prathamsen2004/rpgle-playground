@@ -1,4 +1,3 @@
-
 package com.rpgle.ast.statement;
 
 import com.rpgle.ast.expression.LiteralExpression;
@@ -13,77 +12,160 @@ import static org.junit.jupiter.api.Assertions.*;
 class VariableDeclarationStatementTest {
 
     @Test
-    void shouldStoreDeclarationDetails() {
-        Token name = new Token(
-                TokenType.IDENTIFIER, "TOTAL", 1, 1
-        );
+    void shouldCreateIntegerDataTypeDescriptor() {
+        DataTypeDescriptor descriptor =
+            new DataTypeDescriptor(TokenType.INT, 10, null, null);
 
-        Token dataType = new Token(
-                TokenType.INT, "INT", 1, 7
-        );
+        assertEquals(TokenType.INT, descriptor.getType());
+        assertEquals(10, descriptor.getLength());
+    }
 
-        LiteralExpression initializer =
-                new LiteralExpression(100);
+    @Test
+    void shouldCreateCharacterDataTypeDescriptor() {
+        DataTypeDescriptor descriptor =
+            new DataTypeDescriptor(TokenType.CHAR, 30, null, null);
 
-        VariableDeclarationStatement statement =
-                new VariableDeclarationStatement(
-                        name, dataType, Optional.of(initializer)
-                );
+        assertEquals(TokenType.CHAR, descriptor.getType());
+        assertEquals(30, descriptor.getLength());
+    }
 
-        assertSame(name, statement.getName());
-        assertSame(dataType, statement.getDataType());
-        assertEquals(
-                Optional.of(initializer),
-                statement.getInitializer()
+    @Test
+    void shouldCreatePackedDataTypeDescriptor() {
+        DataTypeDescriptor descriptor =
+            new DataTypeDescriptor(TokenType.PACKED, null, 9, 2);
+
+        assertEquals(TokenType.PACKED, descriptor.getType());
+        assertEquals(9, descriptor.getPrecision());
+        assertEquals(2, descriptor.getScale());
+    }
+
+    @Test
+    void shouldCreateZonedDataTypeDescriptor() {
+        DataTypeDescriptor descriptor =
+            new DataTypeDescriptor(TokenType.ZONED, null, 7, 2);
+
+        assertEquals(TokenType.ZONED, descriptor.getType());
+        assertEquals(7, descriptor.getPrecision());
+        assertEquals(2, descriptor.getScale());
+    }
+
+    @Test
+    void shouldRejectInvalidLength() {
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> new DataTypeDescriptor(
+                TokenType.CHAR, 0, null, null
+            )
         );
     }
 
     @Test
-    void shouldSupportDeclarationWithoutInitializer() {
+    void shouldRejectInvalidPrecision() {
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> new DataTypeDescriptor(
+                TokenType.PACKED, null, 0, 0
+            )
+        );
+    }
+
+    @Test
+    void shouldRejectScaleGreaterThanPrecision() {
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> new DataTypeDescriptor(
+                TokenType.PACKED, null, 5, 6
+            )
+        );
+    }
+
+    @Test
+    void shouldCreateDeclarationWithDescriptor() {
         Token name = new Token(
-                TokenType.IDENTIFIER, "TOTAL", 1, 1
+            TokenType.IDENTIFIER, "AGE", 1, 1, 1, 4
         );
 
         Token dataType = new Token(
-                TokenType.INT, "INT", 1, 7
+            TokenType.INT, "INT", 1, 5, 1, 8
+        );
+
+        DataTypeDescriptor descriptor =
+            new DataTypeDescriptor(TokenType.INT, 10, null, null);
+
+        VariableDeclarationStatement statement =
+            new VariableDeclarationStatement(
+                name,
+                dataType,
+                descriptor,
+                Optional.of(new LiteralExpression(25))
+            );
+
+        assertEquals("AGE", statement.getName().getLexeme());
+        assertEquals(TokenType.INT,
+            statement.getDataTypeDescriptor().getType());
+        assertEquals(10,
+            statement.getDataTypeDescriptor().getLength());
+        assertTrue(statement.getInitializer().isPresent());
+    }
+
+    @Test
+    void shouldPreserveBackwardCompatibleConstructor() {
+        Token name = new Token(
+            TokenType.IDENTIFIER, "COUNT", 1, 1, 1, 6
+        );
+
+        Token dataType = new Token(
+            TokenType.INT, "INT", 1, 7, 1, 10
         );
 
         VariableDeclarationStatement statement =
-                new VariableDeclarationStatement(
-                        name, dataType, Optional.empty()
-                );
+            new VariableDeclarationStatement(
+                name,
+                dataType,
+                Optional.empty()
+            );
 
+        assertEquals(TokenType.INT,
+            statement.getDataTypeDescriptor().getType());
         assertTrue(statement.getInitializer().isEmpty());
     }
 
     @Test
-    void shouldRejectNullDeclarationFields() {
-        Token name = new Token(
-                TokenType.IDENTIFIER, "TOTAL", 1, 1
-        );
-
-        Token dataType = new Token(
-                TokenType.INT, "INT", 1, 7
-        );
-
+    void shouldRejectPrecisionForIntegerType() {
         assertThrows(
-            NullPointerException.class,
-            () -> new VariableDeclarationStatement(
-                null, dataType, Optional.empty()
+            IllegalArgumentException.class,
+            () -> new DataTypeDescriptor(
+                TokenType.INT, null, 5, 2
             )
         );
+    }
 
+    @Test
+    void shouldRejectPrecisionForCharType() {
         assertThrows(
-            NullPointerException.class,
-            () -> new VariableDeclarationStatement(
-                name, null, Optional.empty()
+            IllegalArgumentException.class,
+            () -> new DataTypeDescriptor(
+                TokenType.CHAR, 10, 5, 2
             )
         );
+    }
 
+    @Test
+    void shouldRejectLengthForPackedType() {
         assertThrows(
-            NullPointerException.class,
-            () -> new VariableDeclarationStatement(
-                name, dataType, null
+            IllegalArgumentException.class,
+            () -> new DataTypeDescriptor(
+                TokenType.PACKED, 10, 5, 2
+            )
+        );
+    }
+
+    @Test
+    void shouldRejectPackedWithoutScale() {
+        assertThrows(
+            IllegalArgumentException.class,
+            () -> new DataTypeDescriptor(
+                TokenType.PACKED, null, 5, null
             )
         );
     }

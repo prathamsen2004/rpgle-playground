@@ -1,4 +1,5 @@
 
+
 package com.rpgle.lexer;
 
 import com.rpgle.token.Token;
@@ -66,7 +67,7 @@ public class Lexer {
 
         char c = advance();
 
-        // Recognize the **FREE source directive.
+        // Recognize **FREE source directive.
         if (c == '*' && isFreeDirective()) {
             skipToEndOfLine();
             return;
@@ -87,7 +88,14 @@ public class Lexer {
             case '+' -> addToken(TokenType.PLUS);
             case '-' -> addToken(TokenType.MINUS);
             case '*' -> addToken(TokenType.MULTIPLY);
-            case '/' -> addToken(TokenType.DIVIDE);
+
+            case '/' -> {
+                if (match('/')) {
+                    skipToEndOfLine();
+                } else {
+                    addToken(TokenType.DIVIDE);
+                }
+            }
 
             // Comparison operators
             case '>' -> {
@@ -115,6 +123,7 @@ public class Lexer {
             case '(' -> addToken(TokenType.LEFT_PAREN);
             case ')' -> addToken(TokenType.RIGHT_PAREN);
             case ',' -> addToken(TokenType.COMMA);
+            case ':' -> addToken(TokenType.COLON);
             case ';' -> addToken(TokenType.SEMICOLON);
 
             case '\'' -> string();
@@ -159,33 +168,49 @@ public class Lexer {
         }
     }
 
-    private void string() {
 
-        while (!isAtEnd() && peek() != '\'') {
+private void string() {
 
-            if (peek() == '\n') {
+    while (!isAtEnd()) {
+
+        if (peek() == '\'') {
+
+            // Doubled apostrophe represents one literal apostrophe.
+            if (peekNext() == '\'') {
                 advance();
-                line++;
-                column = 1;
-            } else {
                 advance();
+                continue;
             }
+
+            // Closing quote.
+            break;
         }
 
-        if (isAtEnd()) {
-            throw new RuntimeException(
-                "Unterminated string at line " + startLine +
-                ", column " + startColumn
-            );
+        if (peek() == '\n') {
+            advance();
+            line++;
+            column = 1;
+        } else {
+            advance();
         }
-
-        advance();
-
-        String value =
-            source.substring(start + 1, current - 1);
-
-        addToken(TokenType.STRING, value);
     }
+
+    if (isAtEnd()) {
+        throw new RuntimeException(
+            "Unterminated string at line " + startLine +
+            ", column " + startColumn
+        );
+    }
+
+    advance();
+
+    String value =
+        source.substring(start + 1, current - 1)
+              .replace("''", "'");
+
+    addToken(TokenType.STRING, value);
+}
+
 
     private void number() {
 
@@ -238,6 +263,10 @@ public class Lexer {
             case "VARCHAR" -> TokenType.VARCHAR;
             case "CHAR" -> TokenType.CHAR;
             case "INT" -> TokenType.INT;
+            case "PACKED" -> TokenType.PACKED;
+            case "ZONED" -> TokenType.ZONED;
+            case "INZ" -> TokenType.INZ;
+
             case "DSPLY" -> TokenType.DSPLY;
 
             case "IF" -> TokenType.IF;
@@ -264,7 +293,6 @@ public class Lexer {
         return !Character.isLetterOrDigit(c) && c != '_';
     }
 
-    // Consume the next character only if it matches.
     private boolean match(char expected) {
 
         if (isAtEnd() || source.charAt(current) != expected) {

@@ -1,36 +1,38 @@
-
 package com.rpgle.runtime;
 
+import com.rpgle.ast.statement.DataTypeDescriptor;
 import com.rpgle.token.TokenType;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 
-/**
- * Stores variables and their values during RPGLE program execution.
- */
 public class Environment {
 
     private final Map<String, Variable> variables = new LinkedHashMap<>();
 
-    /**
-     * Represents a declared runtime variable.
-     */
     private static class Variable {
-        private final TokenType type;
+        private final DataTypeDescriptor descriptor;
         private Object value;
 
-        private Variable(TokenType type, Object value) {
-            this.type = type;
+        private Variable(DataTypeDescriptor descriptor, Object value) {
+            this.descriptor = descriptor;
             this.value = value;
         }
     }
 
-    /**
-     * Declares a new variable.
-     */
+    // Backward-compatible declaration API.
     public void declare(String name, TokenType type, Object initialValue) {
+        declare(name, new DataTypeDescriptor(type, null, null, null), initialValue);
+    }
+
+    public void declare(
+            String name,
+            DataTypeDescriptor descriptor,
+            Object initialValue) {
+
         String key = normalize(name);
 
         if (variables.containsKey(key)) {
@@ -40,15 +42,12 @@ public class Environment {
         }
 
         Object value = initialValue != null
-            ? validateValue(name, type, initialValue)
-            : defaultValue(type);
+            ? validateValue(name, descriptor, initialValue)
+            : defaultValue(descriptor);
 
-        variables.put(key, new Variable(type, value));
+        variables.put(key, new Variable(descriptor, value));
     }
 
-    /**
-     * Returns the value of a declared variable.
-     */
     public Object get(String name) {
         Variable variable = variables.get(normalize(name));
 
@@ -61,9 +60,6 @@ public class Environment {
         return variable.value;
     }
 
-    /**
-     * Updates the value of an existing variable.
-     */
     public void assign(String name, Object value) {
         String key = normalize(name);
         Variable variable = variables.get(key);
@@ -76,31 +72,34 @@ public class Environment {
 
         variable.value = validateValue(
             name,
-            variable.type,
+            variable.descriptor,
             value
         );
     }
 
-    /**
-     * Checks whether a variable exists.
-     */
     public boolean isDeclared(String name) {
         return variables.containsKey(normalize(name));
     }
 
-    private Object defaultValue(TokenType type) {
-        return switch (type) {
+    private Object defaultValue(DataTypeDescriptor descriptor) {
+        return switch (descriptor.getType()) {
             case INT -> 0;
-            case CHAR, VARCHAR -> "";
+            case CHAR -> descriptor.getLength() == null
+                ? ""
+                : " ".repeat(descriptor.getLength());
+            case VARCHAR -> "";
+            case PACKED, ZONED ->
+                BigDecimal.ZERO.setScale(descriptor.getScale());
             default -> throw new IllegalArgumentException(
-                "Unsupported variable type: " + type
+                "Runtime support not implemented for type: "
+                    + descriptor.getType()
             );
         };
     }
 
     private Object validateValue(
             String name,
-            TokenType type,
+            DataTypeDescriptor descriptor,
             Object value) {
 
         if (value == null) {
@@ -109,11 +108,13 @@ public class Environment {
             );
         }
 
-        return switch (type) {
+        return switch (descriptor.getType()) {
             case INT -> validateInteger(name, value);
-            case CHAR, VARCHAR -> validateString(name, value);
+            case CHAR, VARCHAR -> validateString(name, descriptor, value);
+            case PACKED, ZONED -> validateDecimal(name, descriptor, value);
             default -> throw new IllegalArgumentException(
-                "Unsupported variable type: " + type
+                "Runtime support not implemented for type: "
+                    + descriptor.getType()
             );
         };
     }
@@ -139,14 +140,86 @@ public class Environment {
         );
     }
 
-    private Object validateString(String name, Object value) {
-        if (value instanceof String) {
-            return value;
+    private BigDecimal validateDecimal(
+            String name,
+            DataTypeDescriptor descriptor,
+            Object value) {
+
+        BigDecimal decimal;
+
+        if (value instanceof BigDecimal bigDecimal) {
+            decimal = bigDecimal;
+        } else if (value instanceof Byte
+                || value instanceof Short
+                || value instanceof Integer
+                || value instanceof Long) {
+            decimal = BigDecimal.valueOf(((Number) value).longValue());
+        } else if (value instanceof Number number) {
+            try {
+                decimal = new BigDecimal(number.toString());
+            } catch (NumberFormatException exception) {
+                throw new IllegalArgumentException(
+                    "Variable '" + name + "' requires a finite decimal value.",
+                    exception
+                );
+            }
+        } else {
+            throw new IllegalArgumentException(
+                "Variable '" + name + "' requires a numeric decimal value."
+            );
         }
 
-        throw new IllegalArgumentException(
-            "Variable '" + name + "' requires a string value."
-        );
+        int scale = descriptor.getScale();
+        int precision = descriptor.getPrecision();
+
+        try {
+            BigDecimal normalized =
+                decimal.setScale(scale, RoundingMode.UNNECESSARY);
+
+            if (normalized.precision() > precision) {
+                throw new IllegalArgumentException(
+                    "Value for variable '" + name
+                        + "' exceeds declared precision " + precision + "."
+                );
+            }
+
+            return normalized;
+
+        } catch (ArithmeticException exception) {
+            throw new IllegalArgumentException(
+                "Value for variable '" + name
+                    + "' exceeds declared scale " + scale
+                    + " and requires rounding.",
+                exception
+            );
+        }
+    }
+
+    private Object validateString(
+            String name,
+            DataTypeDescriptor descriptor,
+            Object value) {
+
+        if (!(value instanceof String stringValue)) {
+            throw new IllegalArgumentException(
+                "Variable '" + name + "' requires a string value."
+            );
+        }
+
+        Integer length = descriptor.getLength();
+
+        if (length != null && stringValue.length() > length) {
+            throw new IllegalArgumentException(
+                "Value for variable '" + name
+                    + "' exceeds declared length " + length + "."
+            );
+        }
+
+        if (descriptor.getType() == TokenType.CHAR && length != null) {
+            return stringValue + " ".repeat(length - stringValue.length());
+        }
+
+        return stringValue;
     }
 
     private String normalize(String name) {

@@ -8,6 +8,7 @@ import com.rpgle.ast.statement.AssignmentStatement;
 import com.rpgle.ast.statement.DisplayStatement;
 import com.rpgle.ast.statement.DoWhileStatement;
 import com.rpgle.ast.statement.IfStatement;
+import com.rpgle.ast.statement.VariableDeclarationStatement;
 import com.rpgle.errors.ParseException;
 import com.rpgle.lexer.Lexer;
 import com.rpgle.token.Token;
@@ -433,5 +434,153 @@ class ParserTest {
         // Reserved for future comparison test extensions.
         assertNotNull(source);
         assertNotNull(expectedOperator);
+    }
+
+    // Parameterized data type declaration tests
+
+    @Test
+    void shouldParseIntegerDeclarationWithLength() {
+        Program program = parse("DCL-S AGE INT(10);");
+
+        VariableDeclarationStatement statement =
+            assertInstanceOf(
+                VariableDeclarationStatement.class,
+                program.getStatements().get(0)
+            );
+
+        assertEquals(10,
+            statement.getDataTypeDescriptor().getLength());
+    }
+
+    @Test
+    void shouldParseCharDeclarationWithLength() {
+        VariableDeclarationStatement statement =
+            assertInstanceOf(
+                VariableDeclarationStatement.class,
+                parse("DCL-S NAME CHAR(30);").getStatements().get(0)
+            );
+
+        assertEquals(30,
+            statement.getDataTypeDescriptor().getLength());
+    }
+
+    @Test
+    void shouldParseVarcharDeclarationWithLength() {
+        VariableDeclarationStatement statement =
+            assertInstanceOf(
+                VariableDeclarationStatement.class,
+                parse("DCL-S CITY VARCHAR(50);").getStatements().get(0)
+            );
+
+        assertEquals(50,
+            statement.getDataTypeDescriptor().getLength());
+    }
+
+    @Test
+    void shouldParsePackedDeclaration() {
+        VariableDeclarationStatement statement =
+            assertInstanceOf(
+                VariableDeclarationStatement.class,
+                parse("DCL-S SALARY PACKED(9:2);").getStatements().get(0)
+            );
+
+        assertEquals(9,
+            statement.getDataTypeDescriptor().getPrecision());
+        assertEquals(2,
+            statement.getDataTypeDescriptor().getScale());
+    }
+
+    @Test
+    void shouldParseZonedDeclaration() {
+        VariableDeclarationStatement statement =
+            assertInstanceOf(
+                VariableDeclarationStatement.class,
+                parse("DCL-S RATE ZONED(7:2);").getStatements().get(0)
+            );
+
+        assertEquals(7,
+            statement.getDataTypeDescriptor().getPrecision());
+        assertEquals(2,
+            statement.getDataTypeDescriptor().getScale());
+    }
+
+    @Test
+    void shouldParseDeclarationWithInitializer() {
+        VariableDeclarationStatement statement =
+            assertInstanceOf(
+                VariableDeclarationStatement.class,
+                parse("DCL-S COUNT INT(10) INZ(100);")
+                    .getStatements().get(0)
+            );
+
+        assertTrue(statement.getInitializer().isPresent());
+
+        LiteralExpression initializer =
+            assertInstanceOf(
+                LiteralExpression.class,
+                statement.getInitializer().get()
+            );
+
+        assertEquals(100, initializer.getValue());
+    }
+
+    @Test
+    void shouldParseStringInitializer() {
+        VariableDeclarationStatement statement =
+            assertInstanceOf(
+                VariableDeclarationStatement.class,
+                parse("DCL-S NAME CHAR(20) INZ('Pratham');")
+                    .getStatements().get(0)
+            );
+
+        assertTrue(statement.getInitializer().isPresent());
+    }
+
+    @Test
+    void shouldRejectPrecisionGreaterThan63() {
+        assertThrows(
+            ParseException.class,
+            () -> parse("DCL-S AMOUNT PACKED(64:2);")
+        );
+    }
+
+    @Test
+    void shouldRejectScaleGreaterThanPrecision() {
+        assertThrows(
+            ParseException.class,
+            () -> parse("DCL-S AMOUNT PACKED(5:6);")
+        );
+    }
+
+    @Test
+    void shouldRejectCharDeclarationWithoutLength() {
+        assertThrows(
+            ParseException.class,
+            () -> parse("DCL-S NAME CHAR;")
+        );
+    }
+
+    @Test
+    void shouldRejectVarcharDeclarationWithoutLength() {
+        assertThrows(
+            ParseException.class,
+            () -> parse("DCL-S CITY VARCHAR;")
+        );
+    }
+
+    @Test
+    void shouldRejectPackedDeclarationWithoutPrecision() {
+        assertThrows(
+            ParseException.class,
+            () -> parse("DCL-S AMOUNT PACKED;")
+        );
+    }
+
+    @Test
+    void shouldRejectZonedDeclarationWithoutPrecision() {
+        assertThrows(
+            ParseException.class,
+            () -> parse("DCL-S RATE ZONED;")
+        );
     }
 }
