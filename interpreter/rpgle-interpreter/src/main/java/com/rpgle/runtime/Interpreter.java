@@ -192,6 +192,10 @@ public class Interpreter {
         Object value = evaluate(expression.getRight());
         TokenType operator = expression.getOperator().getType();
 
+        if (operator == TokenType.NOT) {
+            return !requireBoolean(value, "NOT operand");
+        }
+
         BigDecimal number = requireNumber(value, "Unary expression");
 
         return switch (operator) {
@@ -204,12 +208,42 @@ public class Interpreter {
     }
 
     private Object evaluateBinary(BinaryExpression expression) {
+        Token operator = expression.getOperator();
+        TokenType operatorType = operator.getType();
+
         Object left = evaluate(expression.getLeft());
+
+        // Short-circuit AND: skip right operand when left is false.
+        if (operatorType == TokenType.AND) {
+            boolean leftBoolean = requireBoolean(left, "AND left operand");
+
+            if (!leftBoolean) {
+                return false;
+            }
+
+            return requireBoolean(
+                evaluate(expression.getRight()),
+                "AND right operand"
+            );
+        }
+
+        // Short-circuit OR: skip right operand when left is true.
+        if (operatorType == TokenType.OR) {
+            boolean leftBoolean = requireBoolean(left, "OR left operand");
+
+            if (leftBoolean) {
+                return true;
+            }
+
+            return requireBoolean(
+                evaluate(expression.getRight()),
+                "OR right operand"
+            );
+        }
+
         Object right = evaluate(expression.getRight());
 
-        Token operator = expression.getOperator();
-
-        return switch (operator.getType()) {
+        return switch (operatorType) {
             case PLUS -> add(left, right);
 
             case MINUS ->

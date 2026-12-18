@@ -276,6 +276,10 @@ private void string() {
             case "DOW" -> TokenType.DOW;
             case "ENDDO" -> TokenType.ENDDO;
 
+            case "AND" -> TokenType.AND;
+            case "OR" -> TokenType.OR;
+            case "NOT" -> TokenType.NOT;
+
             default -> TokenType.IDENTIFIER;
         };
 

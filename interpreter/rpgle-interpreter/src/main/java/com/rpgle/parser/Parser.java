@@ -357,6 +357,56 @@ public class Parser {
     }
 
     private Expression expression() {
+        return logicalOr();
+    }
+
+    private Expression logicalOr() {
+
+        Expression expression = logicalAnd();
+
+        while (match(TokenType.OR)) {
+            Token operator = previous();
+            Expression right = logicalAnd();
+
+            expression = new BinaryExpression(
+                expression,
+                operator,
+                right
+            );
+        }
+
+        return expression;
+    }
+
+    private Expression logicalAnd() {
+
+        Expression expression = logicalNot();
+
+        while (match(TokenType.AND)) {
+            Token operator = previous();
+            Expression right = logicalNot();
+
+            expression = new BinaryExpression(
+                expression,
+                operator,
+                right
+            );
+        }
+
+        return expression;
+    }
+
+    private Expression logicalNot() {
+
+        if (match(TokenType.NOT)) {
+            Token operator = previous();
+
+            return new UnaryExpression(
+                operator,
+                logicalNot()
+            );
+        }
+
         return comparison();
     }
 

@@ -415,4 +415,116 @@ class InterpreterTest {
                 """)
         );
     }
+
+    // Logical operator tests
+
+    @Test
+    void shouldEvaluateLogicalAnd() {
+        assertEquals(
+            List.of("TRUE"),
+            execute("""
+                IF 1 = 1 AND 2 = 2;
+                    DSPLY 'TRUE';
+                ELSE;
+                    DSPLY 'FALSE';
+                ENDIF;
+                """)
+        );
+    }
+
+    @Test
+    void shouldEvaluateLogicalOr() {
+        assertEquals(
+            List.of("TRUE"),
+            execute("""
+                IF 1 = 2 OR 2 = 2;
+                    DSPLY 'TRUE';
+                ELSE;
+                    DSPLY 'FALSE';
+                ENDIF;
+                """)
+        );
+    }
+
+    @Test
+    void shouldEvaluateLogicalNot() {
+        assertEquals(
+            List.of("TRUE"),
+            execute("""
+                IF NOT (1 = 2);
+                    DSPLY 'TRUE';
+                ELSE;
+                    DSPLY 'FALSE';
+                ENDIF;
+                """)
+        );
+    }
+
+    @Test
+    void shouldGiveAndHigherPrecedenceThanOr() {
+        assertEquals(
+            List.of("TRUE"),
+            execute("""
+                IF 1 = 1 OR 1 = 2 AND 2 = 3;
+                    DSPLY 'TRUE';
+                ELSE;
+                    DSPLY 'FALSE';
+                ENDIF;
+                """)
+        );
+    }
+
+    @Test
+    void shouldRespectParenthesesInLogicalExpressions() {
+        assertEquals(
+            List.of("FALSE"),
+            execute("""
+                IF (1 = 1 OR 1 = 2) AND 2 = 3;
+                    DSPLY 'TRUE';
+                ELSE;
+                    DSPLY 'FALSE';
+                ENDIF;
+                """)
+        );
+    }
+
+    @Test
+    void shouldShortCircuitAndWhenLeftOperandIsFalse() {
+        assertEquals(
+            List.of("SAFE"),
+            execute("""
+                IF 1 = 2 AND UNKNOWN = 1;
+                    DSPLY 'UNSAFE';
+                ELSE;
+                    DSPLY 'SAFE';
+                ENDIF;
+                """)
+        );
+    }
+
+    @Test
+    void shouldShortCircuitOrWhenLeftOperandIsTrue() {
+        assertEquals(
+            List.of("SAFE"),
+            execute("""
+                IF 1 = 1 OR UNKNOWN = 1;
+                    DSPLY 'SAFE';
+                ELSE;
+                    DSPLY 'UNSAFE';
+                ENDIF;
+                """)
+        );
+    }
+
+    @Test
+    void shouldRejectNonBooleanLogicalOperands() {
+        assertThrows(
+            RuntimeException.class,
+            () -> execute("""
+                IF 1 AND 2;
+                    DSPLY 'INVALID';
+                ENDIF;
+                """)
+        );
+    }
 }

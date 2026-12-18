@@ -27,6 +27,9 @@ public enum TokenType {
     ENDIF,
     DOW,
     ENDDO,
+    AND,
+    OR,
+    NOT,
 
     // Operators
     PLUS,
