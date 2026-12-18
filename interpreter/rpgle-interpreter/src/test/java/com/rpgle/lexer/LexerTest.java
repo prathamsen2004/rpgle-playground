@@ -241,4 +241,39 @@ class LexerTest {
         assertEquals(TokenType.DIVIDE, tokens.get(1).getType());
         assertEquals(TokenType.IDENTIFIER, tokens.get(2).getType());
     }
+
+    @Test
+    void shouldRecognizeProcedureKeywords() {
+        Lexer lexer = new Lexer(
+            "DCL-PROC END-PROC DCL-PI END-PI RETURN"
+        );
+
+        List<Token> tokens = lexer.tokenize();
+
+        assertEquals(TokenType.DCL_PROC, tokens.get(0).getType());
+        assertEquals(TokenType.END_PROC, tokens.get(1).getType());
+        assertEquals(TokenType.DCL_PI, tokens.get(2).getType());
+        assertEquals(TokenType.END_PI, tokens.get(3).getType());
+        assertEquals(TokenType.RETURN, tokens.get(4).getType());
+        assertEquals(TokenType.EOF, tokens.get(5).getType());
+    }
+
+    @Test
+    void shouldRecognizeProcedureKeywordsCaseInsensitivelyAndRespectBoundaries() {
+        Lexer lexer = new Lexer(
+            "dcl-proc end-proc dcl-pi end-pi return DCL-PROCEDURE"
+        );
+
+        List<Token> tokens = lexer.tokenize();
+
+        assertEquals(TokenType.DCL_PROC, tokens.get(0).getType());
+        assertEquals(TokenType.END_PROC, tokens.get(1).getType());
+        assertEquals(TokenType.DCL_PI, tokens.get(2).getType());
+        assertEquals(TokenType.END_PI, tokens.get(3).getType());
+        assertEquals(TokenType.RETURN, tokens.get(4).getType());
+
+        assertEquals(TokenType.IDENTIFIER, tokens.get(5).getType());
+        assertEquals(TokenType.MINUS, tokens.get(6).getType());
+        assertEquals(TokenType.IDENTIFIER, tokens.get(7).getType());
+    }
 }

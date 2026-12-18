@@ -15,6 +15,11 @@ public enum TokenType {
     // Keywords
     FREE,
     DCL_S,
+    DCL_PROC,
+    END_PROC,
+    DCL_PI,
+    END_PI,
+    RETURN,
     VARCHAR,
     CHAR,
     INT,

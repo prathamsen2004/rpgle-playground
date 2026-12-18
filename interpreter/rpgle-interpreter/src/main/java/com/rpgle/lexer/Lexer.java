@@ -243,16 +243,7 @@ private void string() {
 
         String text = source.substring(start, current);
 
-        // Recognize DCL-S as one compound keyword.
-        if (text.equalsIgnoreCase("DCL")
-                && peek() == '-'
-                && peekNext() == 'S'
-                && isIdentifierBoundary(current + 2)) {
-
-            advance();
-            advance();
-
-            addToken(TokenType.DCL_S);
+        if (tryCompoundKeyword(text)) {
             return;
         }
 
@@ -280,6 +271,7 @@ private void string() {
             case "OR" -> TokenType.OR;
             case "NOT" -> TokenType.NOT;
 
+            case "RETURN" -> TokenType.RETURN;
             default -> TokenType.IDENTIFIER;
         };
 
@@ -295,6 +287,53 @@ private void string() {
         char c = source.charAt(index);
 
         return !Character.isLetterOrDigit(c) && c != '_';
+    }
+
+    private boolean tryCompoundKeyword(String text) {
+
+        String keyword = text.toUpperCase(Locale.ROOT);
+
+        String[] suffixes;
+        TokenType[] types;
+
+        switch (keyword) {
+            case "DCL" -> {
+                suffixes = new String[] {"-PROC", "-PI", "-S"};
+                types = new TokenType[] {
+                    TokenType.DCL_PROC,
+                    TokenType.DCL_PI,
+                    TokenType.DCL_S
+                };
+            }
+            case "END" -> {
+                suffixes = new String[] {"-PROC", "-PI"};
+                types = new TokenType[] {
+                    TokenType.END_PROC,
+                    TokenType.END_PI
+                };
+            }
+            default -> {
+                return false;
+            }
+        }
+
+        for (int i = 0; i < suffixes.length; i++) {
+            String suffix = suffixes[i];
+
+            if (source.regionMatches(
+                    true, current, suffix, 0, suffix.length())
+                    && isIdentifierBoundary(current + suffix.length())) {
+
+                for (int j = 0; j < suffix.length(); j++) {
+                    advance();
+                }
+
+                addToken(types[i]);
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private boolean match(char expected) {
