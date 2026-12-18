@@ -2,11 +2,13 @@
 
 **A Browser-Based RPGLE Learning and Execution Environment**
 
-RPGLE Playground is a developer-focused platform designed to help learners and developers write, understand, and execute RPGLE programs through a modern browser-based development environment.
+RPGLE Playground is a developer-focused project designed to make RPGLE programming more accessible through a modern browser-based development environment.
 
-The project aims to provide an accessible RPGLE programming experience with an integrated code editor, execution engine, real-time output, and meaningful error diagnostics.
+The project aims to provide an integrated code editor, a custom RPGLE interpreter, real-time program execution, output management, and meaningful error diagnostics.
 
-The platform is being developed in three structured phases, beginning with the core interpreter engine, followed by the backend execution platform and finally the browser-based user interface.
+Development is organized into three phases: the Core Interpreter Engine, Backend Execution Platform, and Browser-Based Frontend.
+
+> **Current development status:** Phase 1 — Core Interpreter Engine is in progress. The Java-based interpreter currently supports a tested subset of RPGLE free-format syntax. It is not a full IBM i compiler replacement.
 
 ---
 
@@ -17,13 +19,11 @@ Build a modern, reliable, and extensible RPGLE development environment that simp
 ### Key Objectives
 
 - Provide an accessible environment for writing and executing RPGLE programs.
-- Implement a structured RPGLE interpreter with a clearly defined language subset.
-- Support RPGLE free-format and fixed-format source code.
-- Provide meaningful syntax and runtime error diagnostics.
+- Implement a structured Java-based RPGLE interpreter.
+- Support a clearly documented subset of RPGLE syntax and semantics.
+- Provide meaningful syntax and runtime diagnostics.
 - Deliver a modern IDE-like browser experience.
 - Design the architecture to support future language features and execution capabilities.
-
-> **Important:** The initial execution engine is a custom Java-based interpreter. It does not currently provide full IBM i compiler compatibility. Language compatibility will be expanded incrementally and documented explicitly.
 
 ---
 
@@ -33,57 +33,77 @@ The project is divided into three major development phases.
 
 ### Phase 1 — Core Interpreter Engine
 
-**Objective:** Build the foundational RPGLE interpreter capable of analyzing and executing supported RPGLE source programs.
+**Objective:** Build the foundational RPGLE interpreter capable of analyzing and executing supported RPGLE programs.
 
 #### 1.1 Language Processing Foundation
-- Source code ingestion and processing.
-- Source format detection.
-- Lexer and token generation.
-- Token position and location tracking.
-- Parser and syntax validation.
-- Abstract Syntax Tree (AST) construction.
+
+- [x] Source code ingestion and processing.
+- [x] Source format detection foundation.
+- [x] Lexer and token generation.
+- [x] Token position and location tracking.
+- [x] Parser and syntax validation.
+- [x] Abstract Syntax Tree (AST) construction.
 
 #### 1.2 Language Features
-- Variable declarations.
-- Supported data types.
-- Variable assignment.
-- Arithmetic expressions and operator precedence.
-- Comparison operators.
-- Logical operators.
-- Conditional statements (IF / ELSE).
-- Looping constructs (DOW and additional supported loop types).
-- String operations and expressions.
-- Built-in Functions (BIFs).
-- Procedures and subprocedures.
+
+- [x] Variable declarations using DCL-S.
+- [x] Basic data type descriptors.
+- [x] INT, CHAR, VARCHAR, PACKED, and ZONED subset.
+- [x] Variable initialization using INZ.
+- [x] Variable assignment.
+- [x] Integer and decimal literals.
+- [x] Arithmetic expressions and operator precedence.
+- [x] Comparison operators: =, <>, >, <, >=, <=.
+- [x] Unary positive and negative operators.
+- [x] Parenthesized expressions.
+- [x] DSPLY statements.
+- [x] IF / ELSE / ENDIF.
+- [x] DOW / ENDDO.
+- [ ] Logical operators: AND, OR, NOT.
+- [ ] Procedures and subprocedures.
+- [ ] Procedure parameters and return values.
+- [ ] Built-in Functions (BIFs).
+- [ ] Expanded RPGLE string operations.
 
 #### 1.3 Runtime Execution Engine
-- Variable environment and symbol management.
-- Expression evaluation.
-- Statement execution.
-- Conditional execution.
-- Loop execution.
-- Runtime error handling.
-- Execution safety and iteration limits.
-- Output capture and management.
+
+- [x] Variable environment and symbol management.
+- [x] Expression evaluation.
+- [x] Statement execution.
+- [x] Conditional execution.
+- [x] Loop execution.
+- [x] Runtime error handling foundation.
+- [x] Execution isolation between interpreter instances.
+- [x] Loop iteration protection.
+- [x] Output capture and management.
+- [ ] Consistent source-aware runtime diagnostics.
+- [ ] Procedure-local variable scope and recursion.
 
 #### 1.4 RPGLE Source Format Support
-- Free-format RPGLE.
-- Fixed-format RPGLE.
-- Source format detection and validation.
-- Format-specific parsing rules.
+
+- [x] Free-format source handling foundation.
+- [x] Source format detection.
+- [ ] Expanded free-format compatibility.
+- [ ] Fixed-format RPGLE.
+- [ ] Format-specific parsing rules.
+
+**Initial compatibility scope:** Free-format RPGLE. Fixed-format support is deferred.
 
 #### 1.5 Diagnostics and Quality
-- Syntax error reporting.
-- Runtime error reporting.
-- Line and column information.
-- Consistent diagnostic structure.
-- Unit and integration testing.
-- Realistic RPGLE program test cases.
 
-**Phase 1 Completion Criteria**
-- The supported RPGLE language subset is documented.
+- [x] Lexer error position tracking.
+- [x] Parser error reporting with line and column information.
+- [x] Runtime error handling foundation.
+- [x] Unit and integration tests for implemented features.
+- [ ] Consistent runtime diagnostic structure.
+- [ ] Broader realistic RPGLE program test cases.
+- [ ] Final Phase 1 compatibility validation.
+
+### Phase 1 Completion Criteria
+
+- Supported RPGLE syntax and semantics are documented.
 - Lexer, parser, AST, and runtime are integrated.
-- Free-format and fixed-format handling is implemented for the declared scope.
+- Agreed Phase 1 language features are implemented.
 - Core language features pass automated tests.
 - Runtime errors are reported consistently.
 - End-to-end execution tests pass.
@@ -92,9 +112,12 @@ The project is divided into three major development phases.
 
 ### Phase 2 — Backend and Execution Platform
 
-**Objective:** Convert the interpreter into a structured backend execution service that can be consumed by the frontend.
+**Status: Planned**
+
+**Objective:** Convert the interpreter into a structured backend execution service.
 
 #### 2.1 Backend Foundation
+
 - Java 21 backend.
 - Spring Boot application.
 - Modular service architecture.
@@ -102,6 +125,7 @@ The project is divided into three major development phases.
 - Centralized configuration and exception handling.
 
 #### 2.2 REST API Development
+
 - Program execution API.
 - Source validation API.
 - Syntax and runtime diagnostics API.
@@ -110,6 +134,7 @@ The project is divided into three major development phases.
 - Example program retrieval.
 
 #### 2.3 Execution Management
+
 - Request-based program execution.
 - Standard input and output handling.
 - Execution status and response management.
@@ -118,6 +143,7 @@ The project is divided into three major development phases.
 - Controlled execution lifecycle.
 
 #### 2.4 Security and Reliability
+
 - Input validation.
 - Safe execution boundaries.
 - Protection against uncontrolled execution.
@@ -126,13 +152,15 @@ The project is divided into three major development phases.
 - Consistent API error responses.
 
 #### 2.5 API Documentation and Testing
-- REST API documentation using OpenAPI/Swagger.
+
+- OpenAPI / Swagger documentation.
 - Controller and service tests.
 - Integration tests.
 - API validation.
 - Error handling verification.
 
-**Phase 2 Completion Criteria**
+### Phase 2 Completion Criteria
+
 - Backend APIs are operational.
 - Interpreter execution is accessible through REST endpoints.
 - Input, output, and diagnostics are correctly returned.
@@ -143,9 +171,12 @@ The project is divided into three major development phases.
 
 ### Phase 3 — Frontend and Product Experience
 
-**Objective:** Build a polished browser-based RPGLE playground that provides an intuitive programming and learning experience.
+**Status: Planned**
+
+**Objective:** Build a polished browser-based RPGLE Playground.
 
 #### 3.1 Frontend Foundation
+
 - React application.
 - TypeScript integration.
 - Tailwind CSS.
@@ -153,6 +184,7 @@ The project is divided into three major development phases.
 - Reusable UI components.
 
 #### 3.2 Code Editor
+
 - Monaco Editor integration.
 - RPGLE syntax highlighting.
 - Code editing and formatting experience.
@@ -162,6 +194,7 @@ The project is divided into three major development phases.
 - Basic code navigation.
 
 #### 3.3 Execution Interface
+
 - Run program functionality.
 - Stop execution functionality.
 - Backend API integration.
@@ -171,6 +204,7 @@ The project is divided into three major development phases.
 - Execution status indicators.
 
 #### 3.4 Learning Experience
+
 - Example RPGLE programs.
 - Ready-to-run code samples.
 - Beginner-friendly learning tutorials.
@@ -178,6 +212,7 @@ The project is divided into three major development phases.
 - Helpful error messages.
 
 #### 3.5 Program Management
+
 - Program file explorer.
 - Create and manage program files.
 - Save and load programs.
@@ -185,20 +220,13 @@ The project is divided into three major development phases.
 - Execution history, if required.
 
 #### 3.6 Product Quality
+
 - Responsive UI.
 - Consistent design system.
 - Loading and error states.
 - Frontend testing.
 - End-to-end testing.
 - Deployment and release preparation.
-
-**Phase 3 Completion Criteria**
-- Users can write RPGLE code in the browser.
-- Users can execute supported programs.
-- Output and diagnostics are displayed correctly.
-- Example programs are accessible.
-- Frontend and backend work together reliably.
-- The application is ready for demonstration and deployment.
 
 ---
 
@@ -210,115 +238,139 @@ The project is divided into three major development phases.
 | Interpreter | Custom Java Interpreter |
 | Build Tool | Apache Maven |
 | Testing | JUnit 5 |
-| Backend | Spring Boot |
-| API Architecture | REST |
-| API Documentation | OpenAPI / Swagger |
-| Frontend | React + TypeScript |
-| Code Editor | Monaco Editor |
-| Styling | Tailwind CSS |
+| Numeric Representation | BigDecimal |
 | Version Control | Git + GitHub |
-
-*Technology choices may be refined as implementation requirements evolve.*
+| Backend (Planned) | Spring Boot |
+| API Architecture (Planned) | REST |
+| API Documentation (Planned) | OpenAPI / Swagger |
+| Frontend (Planned) | React + TypeScript |
+| Code Editor (Planned) | Monaco Editor |
+| Styling (Planned) | Tailwind CSS |
 
 ---
 
 ## 4. High-Level System Architecture
 
 ```text
-                  USER
-                   |
-                   v
-       +------------------------+
-       |     React Frontend     |
-       |                        |
-       |   Monaco Code Editor   |
-       |   Input / Output       |
-       |   Diagnostics          |
-       +------------------------+
-                   |
-                   v
-       +------------------------+
-       |   Spring Boot Backend  |
-       |                        |
-       |   REST API             |
-       |   Request Validation   |
-       |   Execution Management |
-       +------------------------+
-                   |
-                   v
-       +------------------------+
-       |   RPGLE Interpreter    |
-       |                        |
-       |   Lexer                |
-       |   Parser               |
-       |   AST                  |
-       |   Runtime Environment  |
-       |   Execution Engine     |
-       +------------------------+
-                   |
-                   v
-       +------------------------+
-       |   Execution Result     |
-       |                        |
-       |   Program Output       |
-       |   Diagnostics          |
-       |   Execution Status     |
-       +------------------------+
+                    USER
+                     |
+                     v
+          +------------------------+
+          |     React Frontend     |
+          |                        |
+          |   Monaco Code Editor   |
+          |   Input / Output       |
+          |   Diagnostics          |
+          +------------------------+
+                     |
+                     v
+          +------------------------+
+          |   Spring Boot Backend  |
+          |                        |
+          |   REST API             |
+          |   Request Validation   |
+          |   Execution Management |
+          +------------------------+
+                     |
+                     v
+          +------------------------+
+          |   RPGLE Interpreter    |
+          |                        |
+          |   Source Processing   |
+          |   Lexer                |
+          |   Parser               |
+          |   AST                  |
+          |   Runtime Environment  |
+          |   Execution Engine     |
+          +------------------------+
+                     |
+                     v
+          +------------------------+
+          |    Execution Result    |
+          |                        |
+          |   Program Output       |
+          |   Diagnostics          |
+          |   Execution Status     |
+          +------------------------+
 ```
 
 The architecture separates language processing, program execution, backend APIs, and frontend presentation to support maintainability and future extensibility.
+
+*Note: The backend and frontend are planned components and are not yet implemented.*
 
 ---
 
 ## 5. Current Implementation Status
 
-**Last updated: 11 December 2026**
+**Last updated: 18 December 2026**
 
-### Completed and Verified
+### 5.1 Completed and Verified
 
 | Component | Current Status |
 |---|---|
 | Java 21 + Maven setup | Implemented |
+| Source format detection foundation | Implemented |
+| Free-format source handling | Implemented |
 | Lexer and token generation | Implemented |
 | Token position tracking | Implemented |
 | AST foundation | Implemented |
 | Arithmetic expression parsing | Implemented |
 | Comparison operators | Implemented |
-| Variable declarations | Basic subset implemented |
-| Assignment statements | Implemented |
+| Unary operators | Implemented |
+| Parenthesized expressions | Implemented |
+| DCL-S variable declarations | Implemented |
+| Data type descriptors | Implemented |
+| INT data type subset | Implemented |
+| CHAR and VARCHAR subset | Implemented |
+| PACKED and ZONED subset | Implemented |
+| INZ initialization | Implemented |
+| BigDecimal arithmetic | Implemented |
+| Variable assignment and validation | Implemented |
 | DSPLY statements | Implemented |
 | IF / ELSE statements | Implemented |
 | DOW loops | Implemented |
 | Runtime environment | Implemented |
 | Interpreter execution engine | Implemented |
-| Runtime error handling | Basic implementation |
+| Execution environment isolation | Implemented |
 | Loop iteration protection | Implemented |
+| Basic runtime error handling | Implemented |
 
-### Pending Development
+### 5.2 Pending Development
 
 - Logical operators.
-- Expanded RPGLE data types and semantics.
+- Procedure and subprocedure support.
+- Procedure parameters and return values.
+- Procedure-local scope and recursion.
+- Built-in Functions (BIFs).
+- Expanded RPGLE language compatibility.
 - Fixed-format parsing.
-- Procedures and subprocedures.
-- Built-in Functions.
-- Improved runtime diagnostics.
-- Broader language compatibility.
-- Backend APIs.
-- Frontend application.
+- Improved source-aware runtime diagnostics.
+- Broader integration and compatibility testing.
 
-### Automated Testing
+### 5.3 Important Implementation Notes
 
-**Latest verified test execution:**
+- The current interpreter supports a custom, documented RPGLE subset.
+- Free-format is the initial source-format target.
+- Fixed-format support is deferred.
+- Decimal arithmetic uses Java BigDecimal.
+- PACKED and ZONED currently use BigDecimal internally; physical IBM i storage encoding is not implemented.
+- Decimal division currently uses DECIMAL128.
+- Some data type declarations and assignment rules are custom interpreter policies. Exact IBM RPGLE compatibility remains subject to validation.
+- Full IBM i compiler compatibility is not claimed.
+
+### 5.4 Automated Testing
+
+**Latest verified Maven clean test execution: 18 December 2026**
 
 | Metric | Result |
 |---|---:|
-| Total tests | 109 |
-| Passed | 109 |
+| Total tests | 165 |
+| Passed | 165 |
 | Failed | 0 |
 | Errors | 0 |
 | Skipped | 0 |
 
-All 109 automated tests passed in the latest verified Maven test run.
+All 165 automated tests passed in the latest verified `mvn clean test` execution.
 
 ---
 
@@ -326,7 +378,10 @@ All 109 automated tests passed in the latest verified Maven test run.
 
 ```text
 rpgle-playground/
-│
+|
+├── docs/
+│   └── RPGLE-SUBSET-SPEC-V1.0.md
+|
 ├── interpreter/
 │   └── rpgle-interpreter/
 │       ├── src/
@@ -343,15 +398,13 @@ rpgle-playground/
 │       │       └── java/com/rpgle/
 │       │
 │       └── pom.xml
-│
+|
 ├── backend/                 # Planned - Phase 2
-│
+|
 ├── frontend/                # Planned - Phase 3
-│
+|
 └── README.md
 ```
-
-The backend and frontend directories represent planned components and may be introduced as their respective phases begin.
 
 ---
 
@@ -380,7 +433,7 @@ mvn clean package
 ### Run Automated Tests
 
 ```bash
-mvn test
+mvn clean test
 ```
 
 ---
@@ -414,7 +467,7 @@ Potential future improvements include:
 - Interactive learning exercises.
 - Additional language documentation and tutorials.
 
-These enhancements are exploratory and are not part of the current completed implementation.
+These enhancements are exploratory and are not part of the currently completed implementation.
 
 ---
 
