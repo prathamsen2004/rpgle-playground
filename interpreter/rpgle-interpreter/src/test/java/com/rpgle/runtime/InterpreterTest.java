@@ -748,6 +748,24 @@ class InterpreterTest {
         );
     }
     @Test
+    void shouldRejectWrongTypeProcedureArgument() {
+        assertThrows(
+            RuntimeException.class,
+            () -> execute("""
+                DCL-PROC PROCESS_NUMBER;
+                    DCL-PI PROCESS_NUMBER;
+                        VALUE INT;
+                    END-PI;
+
+                    DSPLY VALUE;
+                END-PROC;
+
+                PROCESS_NUMBER('NOT A NUMBER');
+                """)
+        );
+    }
+
+    @Test
     void shouldKeepCallerVariableUnchangedWhenParameterIsShadowed() {
         assertEquals(
             List.of("200", "100"),
@@ -794,4 +812,518 @@ class InterpreterTest {
                 OUTER_PROC(42);
                 """)
         );
-    }}
+    }
+    @Test
+    void shouldReturnFromProcedureBeforeExecutingNextStatement() {
+        assertEquals(
+            List.of("10"),
+            execute("""
+                DCL-PROC TEST_PROC;
+                    DSPLY 10;
+                    RETURN;
+                    DSPLY 20;
+                END-PROC;
+
+                TEST_PROC();
+                """)
+        );
+    }
+
+    @Test
+    void shouldReturnOnlyFromNestedProcedure() {
+        assertEquals(
+            List.of("10", "1", "20"),
+            execute("""
+                DCL-PROC INNER_PROC;
+                    DSPLY 1;
+                    RETURN;
+                    DSPLY 2;
+                END-PROC;
+
+                DCL-PROC OUTER_PROC;
+                    DSPLY 10;
+                    INNER_PROC();
+                    DSPLY 20;
+                    RETURN;
+                    DSPLY 30;
+                END-PROC;
+
+                OUTER_PROC();
+                """)
+        );
+    }
+
+    @Test
+    void shouldReturnFromProcedureWhenReturnIsInsideIf() {
+        assertEquals(
+            List.of("10", "20"),
+            execute("""
+                DCL-PROC CHECK_VALUE;
+                    DCL-S SCORE INT INZ(50);
+
+                    DSPLY 10;
+
+                    IF SCORE >= 40;
+                        RETURN;
+                    ENDIF;
+
+                    DSPLY 30;
+                END-PROC;
+
+                CHECK_VALUE();
+                DSPLY 20;
+                """)
+        );
+    }
+
+    @Test
+    void shouldReturnFromProcedureWhenReturnIsInsideDoWhile() {
+        assertEquals(
+            List.of("10", "20"),
+            execute("""
+                DCL-PROC PROCESS_LOOP;
+                    DCL-S COUNT INT INZ(0);
+
+                    DOW COUNT < 3;
+                        COUNT = COUNT + 1;
+                        DSPLY 10;
+                        RETURN;
+                        DSPLY 30;
+                    ENDDO;
+
+                    DSPLY 40;
+                END-PROC;
+
+                PROCESS_LOOP();
+                DSPLY 20;
+                """)
+        );
+    }
+
+    @Test
+    void shouldRestoreCallerEnvironmentAfterProcedureReturns() {
+        Interpreter interpreter = new Interpreter();
+
+        Program program = new Parser(
+            new Lexer("""
+                DCL-S COUNT INT;
+                COUNT = 5;
+
+                DCL-PROC RETURN_PROC;
+                    RETURN;
+                    DSPLY 99;
+                END-PROC;
+
+                RETURN_PROC();
+                DSPLY COUNT;
+                """).tokenize()
+        ).parseProgram();
+
+        List<String> output = interpreter.execute(program);
+
+        assertEquals(List.of("5"), output);
+        assertEquals(5, interpreter.getEnvironment().get("COUNT"));
+    }
+
+    @Test
+    void shouldReturnTypedValueFromProcedure() {
+        assertEquals(
+            List.of("30"),
+            execute("""
+                DCL-PROC ADD_NUMBERS;
+                    DCL-PI ADD_NUMBERS INT(10);
+                        A INT;
+                        B INT;
+                    END-PI;
+
+                    RETURN A + B;
+                END-PROC;
+
+                DCL-S RESULT INT;
+                RESULT = ADD_NUMBERS(10, 20);
+                DSPLY RESULT;
+                """)
+        );
+    }
+
+    @Test
+    void shouldUseProcedureCallInsideAnotherProcedureExpression() {
+        assertEquals(
+            List.of("30"),
+            execute("""
+                DCL-PROC ADD_NUMBERS;
+                    DCL-PI ADD_NUMBERS INT(10);
+                        A INT;
+                        B INT;
+                    END-PI;
+
+                    RETURN A + B;
+                END-PROC;
+
+                DCL-PROC DOUBLE_VALUE;
+                    DCL-PI DOUBLE_VALUE INT(10);
+                        VALUE INT;
+                    END-PI;
+
+                    RETURN ADD_NUMBERS(VALUE, VALUE);
+                END-PROC;
+
+                DCL-S RESULT INT;
+                RESULT = DOUBLE_VALUE(15);
+                DSPLY RESULT;
+                """)
+        );
+    }
+
+    @Test
+    void shouldRejectReturnValueWithWrongType() {
+        assertThrows(
+            RuntimeException.class,
+            () -> execute("""
+                DCL-PROC INVALID_RESULT;
+                    DCL-PI INVALID_RESULT INT(10);
+                    END-PI;
+
+                    RETURN 'INVALID';
+                END-PROC;
+
+                DCL-S RESULT INT;
+                RESULT = INVALID_RESULT();
+                """)
+        );
+    }
+
+    @Test
+    void shouldRejectTypedProcedureWithoutReturn() {
+        assertThrows(
+            RuntimeException.class,
+            () -> execute("""
+                DCL-PROC MISSING_RETURN;
+                    DCL-PI MISSING_RETURN INT(10);
+                    END-PI;
+
+                    DSPLY 10;
+                END-PROC;
+
+                DCL-S RESULT INT;
+                RESULT = MISSING_RETURN();
+                """)
+        );
+    }
+
+    @Test
+    void shouldRejectBareReturnFromTypedProcedure() {
+        assertThrows(
+            RuntimeException.class,
+            () -> execute("""
+                DCL-PROC EMPTY_RETURN;
+                    DCL-PI EMPTY_RETURN INT(10);
+                    END-PI;
+
+                    RETURN;
+                END-PROC;
+
+                DCL-S RESULT INT;
+                RESULT = EMPTY_RETURN();
+                """)
+        );
+    }
+
+    @Test
+    void shouldRejectValueReturnFromVoidProcedure() {
+        assertThrows(
+            RuntimeException.class,
+            () -> execute("""
+                DCL-PROC VOID_PROCEDURE;
+                    DCL-PI VOID_PROCEDURE;
+                    END-PI;
+
+                    RETURN 100;
+                END-PROC;
+
+                VOID_PROCEDURE();
+                """)
+        );
+    }
+
+    @Test
+    void shouldExecuteBasicStringBuiltInFunctions() {
+        assertEquals(
+            List.of("5", "HELLO", "hello"),
+            execute("""
+                DSPLY %LEN('HELLO');
+                DSPLY %UPPER('hello');
+                DSPLY %LOWER('HELLO');
+                """)
+        );
+    }
+
+    @Test
+    void shouldTrimLeadingAndTrailingSpaces() {
+        assertEquals(
+            List.of("HELLO", "HELLO   ", "   HELLO"),
+            execute("""
+                DSPLY %TRIM('   HELLO   ');
+                DSPLY %TRIML('   HELLO   ');
+                DSPLY %TRIMR('   HELLO   ');
+                """)
+        );
+    }
+
+    @Test
+    void shouldHandleEmptyAndWhitespaceOnlyStrings() {
+        assertEquals(
+            List.of("0", "", "", ""),
+            execute("""
+                DSPLY %LEN('');
+                DSPLY %TRIM('     ');
+                DSPLY %TRIML('     ');
+                DSPLY %TRIMR('     ');
+                """)
+        );
+    }
+
+    @Test
+    void shouldExecuteNestedBuiltInFunctions() {
+        assertEquals(
+            List.of("HELLO"),
+            execute("DSPLY %UPPER(%TRIM('  hello  '));")
+        );
+    }
+
+    @Test
+    void shouldRejectNonStringBuiltInFunctionArgument() {
+        assertThrows(
+            RuntimeException.class,
+            () -> execute("DSPLY %LEN(123);")
+        );
+    }
+
+    @Test
+    void shouldRejectIncorrectBuiltInFunctionArgumentCount() {
+        assertThrows(
+            RuntimeException.class,
+            () -> execute("DSPLY %LEN();")
+        );
+    }
+
+    @Test
+    void shouldExecuteSubstBuiltInFunction() {
+        assertEquals(
+            List.of("ELL", "ELLO", "HELLO"),
+            execute("""
+                DSPLY %SUBST('HELLO':2:3);
+                DSPLY %SUBST('HELLO':2);
+                DSPLY %SUBST('HELLO':1:5);
+                """)
+        );
+    }
+
+    @Test
+    void shouldExecuteScanBuiltInFunction() {
+        assertEquals(
+            List.of("3", "1", "0"),
+            execute("""
+                DSPLY %SCAN('LL':'HELLO');
+                DSPLY %SCAN('HE':'HELLO');
+                DSPLY %SCAN('XY':'HELLO');
+                """)
+        );
+    }
+
+    @Test
+    void shouldExecuteScanWithStartAndLength() {
+        assertEquals(
+            List.of("4", "0"),
+            execute("""
+                DSPLY %SCAN('LO':'HELLO':2:4);
+                DSPLY %SCAN('HE':'HELLO':2:4);
+                """)
+        );
+    }
+
+    @Test
+    void shouldExecuteReplaceBuiltInFunction() {
+        assertEquals(
+            List.of("HXYLO", "HXYLO", "XYLLO"),
+            execute("""
+                DSPLY %REPLACE('XY':'HELLO':2:2);
+                DSPLY %REPLACE('XY':'HELLO':2);
+                DSPLY %REPLACE('XY':'HELLO':1:2);
+                """)
+        );
+    }
+
+    @Test
+    void shouldExecuteConcatBuiltInFunction() {
+        assertEquals(
+            List.of("A-B-C", "ABC", "A::B"),
+            execute("""
+                DSPLY %CONCAT('-':'A':'B':'C');
+                DSPLY %CONCAT('':'A':'B':'C');
+                DSPLY %CONCAT('::':'A':'B');
+                """)
+        );
+    }
+
+    @Test
+    void shouldExecuteNestedStringBuiltInFunctions() {
+        assertEquals(
+            List.of("HELLO", "HXYLO"),
+            execute("""
+                DSPLY %UPPER(%SUBST('hello':1:5));
+                DSPLY %REPLACE('XY':'HELLO':2:2);
+                """)
+        );
+    }
+
+    @Test
+    void shouldRejectInvalidSubstArguments() {
+        assertThrows(
+            RuntimeException.class,
+            () -> execute("DSPLY %SUBST('HELLO':0:2);")
+        );
+
+        assertThrows(
+            RuntimeException.class,
+            () -> execute("DSPLY %SUBST('HELLO':2:10);")
+        );
+    }
+
+    @Test
+    void shouldRejectInvalidScanArguments() {
+        assertThrows(
+            RuntimeException.class,
+            () -> execute("DSPLY %SCAN('H':'HELLO':0);")
+        );
+    }
+
+    @Test
+    void shouldRejectInvalidReplaceArguments() {
+        assertThrows(
+            RuntimeException.class,
+            () -> execute("DSPLY %REPLACE('XY':'HELLO':2:10);")
+        );
+    }
+
+    @Test
+    void shouldRejectInsufficientConcatArguments() {
+        assertThrows(
+            RuntimeException.class,
+            () -> execute("DSPLY %CONCAT('-':'A');")
+        );
+    }
+
+    @Test
+    void shouldExecuteCatFunction() {
+        assertEquals(
+            List.of("HELLO WORLD", "AB", ""),
+            execute("""
+                DSPLY CAT('HELLO ':'WORLD');
+                DSPLY CAT('A':'B');
+                DSPLY CAT('':'');
+                """)
+        );
+    }
+
+    @Test
+    void shouldExecuteCheckFunction() {
+        assertEquals(
+            List.of("2", "0", "1"),
+            execute("""
+                DSPLY CHECK('ABC':'A1B2C');
+                DSPLY CHECK('ABC':'ABC');
+                DSPLY CHECK('':'XYZ');
+                """)
+        );
+    }
+
+    @Test
+    void shouldExecuteCheckrFunction() {
+        assertEquals(
+            List.of("4", "0", "3"),
+            execute("""
+                DSPLY CHECKR('ABC':'A1B2C');
+                DSPLY CHECKR('ABC':'ABC');
+                DSPLY CHECKR('':'XYZ');
+                """)
+        );
+    }
+
+    @Test
+    void shouldExecuteStringScanFunction() {
+        assertEquals(
+            List.of("3", "1", "0", "1"),
+            execute("""
+                DSPLY SCAN('B2':'A1B2C');
+                DSPLY SCAN('A':'A1B2C');
+                DSPLY SCAN('XY':'A1B2C');
+                DSPLY SCAN('':'A1B2C');
+                """)
+        );
+    }
+
+    @Test
+    void shouldRejectInvalidStringOperationArguments() {
+        assertThrows(
+            RuntimeException.class,
+            () -> execute("DSPLY CAT('A');")
+        );
+
+        assertThrows(
+            RuntimeException.class,
+            () -> execute("DSPLY CHECK('A');")
+        );
+
+        assertThrows(
+            RuntimeException.class,
+            () -> execute("DSPLY CHECKR('A':'B':'C');")
+        );
+
+        assertThrows(
+            RuntimeException.class,
+            () -> execute("DSPLY SCAN('A');")
+        );
+    }
+
+    @Test
+    void shouldRejectNonStringArgumentsForStringOperations() {
+        assertThrows(
+            RuntimeException.class,
+            () -> execute("DSPLY CAT(10:'A');")
+        );
+
+        assertThrows(
+            RuntimeException.class,
+            () -> execute("DSPLY CHECK('A':10);")
+        );
+    }
+
+    @Test
+    void shouldRejectExcessiveProcedureRecursion() {
+        Program program = new Parser(
+            new Lexer("""
+                DCL-PROC RECURSE;
+                    RECURSE();
+                END-PROC;
+
+                RECURSE();
+                """).tokenize()
+        ).parseProgram();
+
+        Interpreter interpreter = new Interpreter(
+            new Environment(),
+            100_000,
+            3
+        );
+
+        RuntimeException exception = assertThrows(
+            RuntimeException.class,
+            () -> interpreter.execute(program)
+        );
+
+        assertTrue(exception.getMessage().contains(
+            "Maximum procedure call depth exceeded: 3"
+        ));
+    }
+}

@@ -1,7 +1,7 @@
-
 package com.rpgle.ast.statement;
 
 import com.rpgle.ast.expression.Expression;
+import com.rpgle.token.Token;
 
 import java.util.List;
 import java.util.Objects;
@@ -14,11 +14,20 @@ public class IfStatement implements Statement {
     private final Expression condition;
     private final List<Statement> thenBranch;
     private final List<Statement> elseBranch;
+    private final Token sourceToken;
 
     public IfStatement(
             Expression condition,
             List<Statement> thenBranch,
             List<Statement> elseBranch) {
+        this(condition, thenBranch, elseBranch, null);
+    }
+
+    public IfStatement(
+            Expression condition,
+            List<Statement> thenBranch,
+            List<Statement> elseBranch,
+            Token sourceToken) {
 
         this.condition = Objects.requireNonNull(
             condition, "IF condition cannot be null."
@@ -35,6 +44,8 @@ public class IfStatement implements Statement {
                 elseBranch, "ELSE branch cannot be null."
             )
         );
+
+        this.sourceToken = sourceToken;
     }
 
     public Expression getCondition() {
@@ -47,5 +58,10 @@ public class IfStatement implements Statement {
 
     public List<Statement> getElseBranch() {
         return elseBranch;
+    }
+
+    @Override
+    public Token getSourceToken() {
+        return sourceToken;
     }
 }

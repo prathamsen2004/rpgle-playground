@@ -2,6 +2,7 @@
 
 package com.rpgle.lexer;
 
+import com.rpgle.errors.LexicalException;
 import com.rpgle.token.Token;
 import com.rpgle.token.TokenType;
 
@@ -126,6 +127,8 @@ public class Lexer {
             case ':' -> addToken(TokenType.COLON);
             case ';' -> addToken(TokenType.SEMICOLON);
 
+            case '%' -> builtInFunction();
+
             case '\'' -> string();
 
             default -> {
@@ -134,16 +137,38 @@ public class Lexer {
                 } else if (Character.isLetter(c) || c == '_') {
                     identifier();
                 } else {
-                    throw new RuntimeException(
+                    throw new LexicalException(
                         "Unexpected character '" + c +
                         "' at line " + startLine +
-                        ", column " + startColumn
+                        ", column " + startColumn,
+                        startLine,
+                        startColumn
                     );
                 }
             }
         }
     }
 
+    private void builtInFunction() {
+
+        while (Character.isLetterOrDigit(peek()) || peek() == '_') {
+            advance();
+        }
+
+        if (current == start + 1) {
+            throw new LexicalException(
+                "Expected built-in function name after '%' at line "
+                    + startLine + ", column " + startColumn,
+                        startLine,
+                        startColumn
+                    );
+        }
+
+        addToken(
+            TokenType.BUILT_IN_FUNCTION,
+            source.substring(start, current).toUpperCase(Locale.ROOT)
+        );
+    }
     private boolean isFreeDirective() {
 
         int lineStart =
@@ -196,10 +221,12 @@ private void string() {
     }
 
     if (isAtEnd()) {
-        throw new RuntimeException(
+        throw new LexicalException(
             "Unterminated string at line " + startLine +
-            ", column " + startColumn
-        );
+            ", column " + startColumn,
+                        startLine,
+                        startColumn
+                    );
     }
 
     advance();

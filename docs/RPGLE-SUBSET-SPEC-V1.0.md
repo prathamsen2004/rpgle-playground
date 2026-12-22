@@ -2,7 +2,7 @@
 ## RPGLE Subset Language Specification — V1.0
 
 **Phase:** Phase 1 — Core Interpreter Engine
-**Status:** Draft — scope confirmed, technical details pending validation
+**Status:** Implementation verified — final Phase 1 Git closure pending
 **Implementation language:** Java 21
 
 ---
@@ -30,7 +30,7 @@ Target types:
 
 Requirements: validate length, precision, scale, overflow and assignment compatibility; implement appropriate defaults; use BigDecimal for decimal arithmetic; test string length and padding.
 
-Exact RPGLE declaration syntax and semantics must be verified before implementation.
+The listed declaration forms are implemented as custom interpreter grammar. Exact IBM RPGLE compatibility has not been established.
 
 ## 4. Variable declarations and initialization
 
@@ -81,21 +81,49 @@ Include nested conditions and loops, correct execution order and safe loop limit
 
 ## 7. Procedures and parameters
 
-Procedures are included in Phase 1.
+Procedures are implemented as a documented custom subset.
 
-Target capabilities:
-- Procedure declarations and interfaces.
-- Parameters and argument validation.
-- Return values.
-- Local variable scope.
-- Procedure calls and nested procedure calls.
-- Recursion limits.
+Verified capabilities:
+- DCL-PROC / END-PROC procedure declarations.
+- Optional DCL-PI / END-PI parameter interfaces.
+- Interface name validation.
+- Typed parameters and argument-count validation.
+- Parameter type validation during binding.
+- Procedure-local parameter scope.
+- Procedure calls with arguments and nested procedure calls.
+- RETURN with and without a value.
+- Typed procedure return-value validation.
+- Runtime recursion protection.
 
-The procedure grammar and exact RPGLE-compatible syntax must be verified before implementation. Do not assume proposed keywords or syntax are supported until validated.
+The implemented grammar requires semicolon-terminated declarations and statements. Procedure interfaces use parameter declarations with a name and data type. Procedure calls support comma-separated arguments. RETURN is valid only inside a procedure.
 
-## 8. Built-in functions
+Nested procedure declarations are not supported. These are custom interpreter semantics; exact IBM RPGLE compatibility is not claimed.
 
-Implement a documented selection of RPGLE built-in functions with function-specific argument validation, correct return types, boundary tests and clear unsupported-function diagnostics. Do not claim support for every IBM RPGLE BIF.
+## 8. Built-in functions and string operations
+
+The interpreter implements a selected subset of built-in and string functions.
+
+Built-in functions:
+- `%LEN`
+- `%TRIM`
+- `%TRIML`
+- `%TRIMR`
+- `%UPPER`
+- `%LOWER`
+- `%SUBST`
+- `%SCAN`
+- `%REPLACE`
+- `%CONCAT`
+
+Custom string operations:
+- CAT
+- CHECK
+- CHECKR
+- SCAN
+
+BIF arguments use colon-separated syntax in the implemented parser. Function-specific validation and runtime behaviour are covered by automated tests.
+
+This is a selected subset. Support for every IBM RPGLE built-in function is not claimed.
 
 ## 9. Lexer requirements
 
@@ -118,13 +146,44 @@ Support the agreed grammar for declarations and initialization, assignments, exp
 
 ## 12. Diagnostic framework
 
-Provide consistent diagnostics for lexical, syntax, type and runtime errors. Each diagnostic should include an error category, human-readable message, line number, column number and relevant source location where available. Preserve existing ParseException compatibility where practical.
+The diagnostic framework provides four categories:
+- LEXICAL
+- SYNTAX
+- TYPE
+- RUNTIME
 
-## 13. Testing requirements
+Diagnostics carry a human-readable message and source line/column information where available. ParseException compatibility is preserved through the existing diagnostic hierarchy.
 
-Test lexer tokenization and malformed input, parser grammar and invalid syntax, AST construction, data type defaults and boundaries, decimal precision and overflow, assignment compatibility, expression precedence, logical operators, nested control flow, procedure calls and parameters, local scope and recursion limits, runtime isolation, loop protection and source-aware diagnostics.
+Lexical errors include invalid characters, unterminated strings and missing built-in function names. Type validation errors are represented as TYPE diagnostics. Runtime errors remain distinct from type errors.
 
-Preserve existing passing tests unless a deliberate specification change requires updating them.
+Source positions are not guaranteed for every runtime failure, particularly when the relevant expression does not retain a source token.
+
+## 13. Testing and verification
+
+Automated tests cover:
+- Lexer tokenization, source positions and malformed input.
+- Parser grammar, invalid syntax and AST construction.
+- Data type declarations, validation and boundaries.
+- Arithmetic, decimal operations and operator precedence.
+- Logical operators and short-circuit evaluation.
+- Nested conditional statements and loops.
+- Procedure calls, parameters, local scope and RETURN behaviour.
+- Runtime isolation, loop limits and recursion protection.
+- Lexical, syntax, type and runtime diagnostics.
+
+Latest verified complete Maven test execution:
+
+| Metric | Result |
+|---|---:|
+| Total tests | 282 |
+| Passed | 282 |
+| Failed | 0 |
+| Errors | 0 |
+| Skipped | 0 |
+
+Command: `mvn clean test`
+
+Verification date: 22 December 2026.
 
 ## 14. Phase 1 completion criteria
 
@@ -144,46 +203,57 @@ RPGLE Playground is a custom interpreter for a documented RPGLE subset. A featur
 
 ---
 
-**Next milestone:** Validate and freeze the detailed V1.0 grammar before implementation changes.
 
-## 16. Verified implementation status — 18 December 2026
 
-This section records the current implementation state. It supersedes any earlier wording that could imply a planned feature is already implemented.
+## 16. Verified implementation status — 22 December 2026
 
-### Implemented and covered by automated tests
+This section records the implementation state verified by source inspection and automated tests. It supersedes earlier draft statements that describe implemented features as pending.
 
-- Free-format source handling and source-format detection.
-- Lexer support for identifiers, keywords, integer and decimal literals, strings, operators, comments and source positions.
+### Implemented and tested
+
+- Free-format source handling and `**FREE` directive recognition.
+- Source-format detection for FREE and FIXED; fixed-format execution is not implemented.
+- Lexer identifiers, keywords, integer and decimal literals, strings, operators, comments and source positions.
 - DCL-S declarations and INZ initialization.
 - INT, CHAR, VARCHAR, PACKED and ZONED custom type descriptors.
-- CHAR trailing-space padding and VARCHAR variable-length behaviour.
+- CHAR padding and VARCHAR variable-length behaviour.
 - BigDecimal-based decimal arithmetic and declared precision/scale validation.
-- Assignment, DSPLY, IF/ELSE/ENDIF and DOW/ENDDO.
-- Arithmetic operators: +, -, *, /.
-- Comparison operators: =, <>, >, <, >=, <=.
-- Unary + and -.
-- Parenthesized expressions and operator precedence.
-- Isolated runtime environments.
-
-### Not implemented yet
-
-- Logical AND, OR and NOT.
-- Procedure declarations, parameters, calls and return values.
-- Procedure-local scope and recursion.
-- Built-in functions (BIFs).
-- Function-call expressions.
-- Consistent source-aware runtime diagnostics.
+- Assignment and expression evaluation.
+- DSPLY, IF / ELSE / ENDIF and DOW / ENDDO.
+- Arithmetic, comparison and logical operators.
+- Unary operators and parenthesized expressions.
+- Procedure declarations, interfaces, parameter binding and validation.
+- Procedure-local scope, nested procedure calls and RETURN semantics.
+- Selected built-in functions and custom string operations.
+- Runtime environment isolation, loop protection and recursion protection.
+- Diagnostic categories LEXICAL, SYNTAX, TYPE and RUNTIME, with source locations where available.
 
 ### Important implementation limitations
 
-- INT(n), PACKED(p), PACKED(p:s), ZONED(p) and ZONED(p:s) are current custom grammar forms; exact IBM RPGLE compatibility has not been established.
-- PACKED and ZONED are represented internally using BigDecimal. Their physical storage encodings are not implemented.
-- Decimal division currently uses Java DECIMAL128.
+- This is a custom RPGLE subset, not a complete IBM RPGLE implementation.
+- Fixed-format RPGLE parsing and execution are not supported.
+- INT(n), PACKED(p), PACKED(p:s), ZONED(p) and ZONED(p:s) are custom grammar forms. Exact IBM RPGLE compatibility has not been established.
+- PACKED and ZONED use BigDecimal internally; physical IBM i storage encodings are not implemented.
+- Decimal division uses Java DECIMAL128.
 - Decimal assignments requiring rounding are rejected by the current runtime.
-- These behaviours are interpreter design decisions until verified against IBM RPGLE documentation and behaviour.
+- Only the documented selection of BIFs and string operations is supported.
+- Source locations are provided where available; not every runtime failure is guaranteed to have a source position.
+- Passing custom interpreter tests does not establish equivalence with IBM i compilation or execution.
 
 ### Verification baseline
 
-The last recorded complete Maven test run passed 160 tests with zero failures, errors or skipped tests on 18 December 2026. A fresh test run is required after subsequent code or specification changes.
+The complete Maven test suite passed on 22 December 2026:
 
-**Status remains Draft. Phase 1 is not complete.**
+- 282 tests run.
+- 282 passed.
+- 0 failures.
+- 0 errors.
+- 0 skipped.
+
+Command: `mvn clean test`
+
+### Phase 1 closure status
+
+Implementation and feature verification tasks are complete. The V1.0 documentation has been updated and is awaiting final review. The final Git checkpoint and push remain pending.
+
+The V1.0 specification documents the implemented custom subset and its known limitations. Git submission is required before declaring Phase 1 formally closed.

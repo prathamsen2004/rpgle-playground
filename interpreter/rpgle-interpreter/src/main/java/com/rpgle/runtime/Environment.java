@@ -118,6 +118,12 @@ public class Environment {
         };
     }
 
+    public Object validate(
+            String name,
+            DataTypeDescriptor descriptor,
+            Object value) {
+        return validateValue(name, descriptor, value);
+    }
     private Object validateValue(
             String name,
             DataTypeDescriptor descriptor,

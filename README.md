@@ -13,8 +13,7 @@ meaningful error diagnostics.
 Development is organized into three phases: the Core Interpreter Engine,
 Backend Execution Platform, and Browser-Based Frontend.
 
-> **Current development status:** Phase 1 --- Core Interpreter Engine is
-> in progress. The procedure declaration and parameter-passing milestone
+> **Current development status:** Phase 1 --- Core Interpreter Engine is in final closure. The procedure declaration and parameter-passing milestone
 > has been implemented and committed. The Java-based interpreter
 > supports a tested subset of RPGLE free-format syntax; it is not a full
 > IBM i compiler replacement.
@@ -77,9 +76,9 @@ analyzing and executing supported RPGLE programs.
     subset).
 -   [x] Procedure parameter interfaces and argument passing (DCL-PI
     subset).
--   [ ] Procedure return values and RETURN semantics.
--   [ ] Built-in Functions (BIFs).
--   [ ] Expanded RPGLE string operations.
+-   [x] Procedure return values and RETURN semantics (verified subset).
+-   [x] Selected Built-in Functions (BIFs).
+-   [x] Selected RPGLE string operations.
 
 #### 1.3 Runtime Execution Engine
 
@@ -92,9 +91,9 @@ analyzing and executing supported RPGLE programs.
 -   [x] Execution isolation between interpreter instances.
 -   [x] Loop iteration protection.
 -   [x] Output capture and management.
--   [ ] Consistent source-aware runtime diagnostics.
+-   [x] Structured diagnostic framework with source locations where available.
 -   [x] Procedure-local parameter scope and nested procedure calls.
--   [ ] Recursion support and validation.
+-   [x] Recursion protection and validation.
 
 #### 1.4 RPGLE Source Format Support
 
@@ -322,7 +321,7 @@ implemented.*
 
 ## 5. Current Implementation Status
 
-**Last updated: 18 December 2026**
+**Last updated: 22 December 2026**
 
 ### 5.1 Completed and Verified
 
@@ -355,6 +354,11 @@ implemented.*
   Runtime argument binding and validation   Implemented
   Procedure-local parameter scope           Implemented
   Nested procedure calls                    Implemented
+  Procedure RETURN semantics                 Implemented (subset)
+  Selected Built-in Functions (BIFs)         Implemented (subset)
+  Custom string operations                   Implemented (subset)
+  Structured diagnostic categories           Implemented
+  Recursion protection                       Implemented
   Runtime environment                       Implemented
   Interpreter execution engine              Implemented
   Execution environment isolation           Implemented
@@ -363,53 +367,39 @@ implemented.*
 
 ### 5.2 Pending Development
 
--   Procedure return values and complete RETURN statement semantics.
--   Recursion support and validation.
--   Built-in Functions (BIFs).
--   Expanded RPGLE language compatibility.
--   Fixed-format parsing.
--   Improved source-aware runtime diagnostics.
--   Broader integration and compatibility testing.
-
+- Expanded RPGLE language compatibility beyond the documented custom subset.
+- Fixed-format RPGLE parsing and execution.
+- Broader compatibility testing against IBM i compiler behaviour.
+- Final Phase 1 Git checkpoint and submission.
 ### 5.3 Important Implementation Notes
 
--   The current interpreter supports a custom, documented RPGLE subset.
--   Free-format is the initial source-format target.
--   Fixed-format support is deferred.
--   Decimal arithmetic uses Java BigDecimal.
--   PACKED and ZONED currently use BigDecimal internally; physical IBM i
-    storage encoding is not implemented.
--   Decimal division currently uses DECIMAL128.
--   Some data type declarations and assignment rules are custom
-    interpreter policies. Exact IBM RPGLE compatibility remains subject
-    to validation.
--   Full IBM i compiler compatibility is not claimed.
--   Phase 1 procedure/parameter milestone committed locally as `8e8e7b5`
-    (`feat(interpreter): add procedure declarations and parameter passing`).
--   Lexer procedure-keyword support was committed locally as `880eb7c`
-    (`feat(lexer): recognize RPGLE procedure keywords`).
--   Latest clean regression: `mvn clean test` --- 232 tests passed, 0
-    failures, 0 errors, 0 skipped.
--   Procedure support is a custom subset: DCL-PROC / END-PROC, optional
-    DCL-PI / END-PI, argument evaluation and binding, argument-count
-    checks, local parameter scope, and nested calls. Return-value
-    semantics and recursion are not yet claimed.
-
+- The interpreter supports a custom, documented subset of RPGLE free-format syntax.
+- Fixed-format parsing and execution are deferred.
+- Decimal arithmetic uses Java BigDecimal.
+- PACKED and ZONED use BigDecimal internally; physical IBM i storage encoding is not implemented.
+- Decimal division currently uses DECIMAL128.
+- Some declaration and assignment rules are custom interpreter policies. Exact IBM RPGLE compatibility has not been established.
+- Full IBM i compiler compatibility is not claimed.
+- Procedure support includes DCL-PROC / END-PROC, optional DCL-PI / END-PI, parameter binding and validation, local scope, nested calls, and RETURN semantics.
+- Recursion and loop execution are protected by runtime limits.
+- Selected BIFs include %LEN, %TRIM, %TRIML, %TRIMR, %UPPER, %LOWER, %SUBST, %SCAN, %REPLACE and %CONCAT.
+- Custom string operations include CAT, CHECK, CHECKR and SCAN.
+- Diagnostics distinguish LEXICAL, SYNTAX, TYPE and RUNTIME categories. Source locations are included where available.
+- Source-format detection can identify FREE and FIXED formats; this does not mean fixed-format execution is supported.
+- The interpreter is a learning and experimentation project, not an IBM i compiler replacement.
 ### 5.4 Automated Testing
 
-**Latest verified Maven clean test execution: 18 December 2026**
+**Latest verified Maven clean test execution: 22 December 2026**
 
-  **Metric**    **Result**
-  ------------- ------------
-  Total tests   232
-  Passed        232
-  Failed        0
-  Errors        0
-  Skipped       0
+| Metric | Result |
+|---|---:|
+| Total tests | 282 |
+| Passed | 282 |
+| Failed | 0 |
+| Errors | 0 |
+| Skipped | 0 |
 
-All 232 automated tests passed in the latest verified `mvn clean test`
-execution on 18 December 2026.
-
+All 282 automated tests passed in the latest verified `mvn clean test` execution on 22 December 2026.
 ------------------------------------------------------------------------
 
 ## 6. Repository Structure
@@ -508,9 +498,7 @@ completed implementation.
   -------------------------------------------------------------------------------
   **Phase**     **Focus**                                  **Status**
   ------------- ------------------------------------------ ----------------------
-  Phase 1       Core Interpreter Engine                    In Progress
-                                                           (procedure/parameter
-                                                           milestone committed)
+  Phase 1       Core Interpreter Engine                    Final closure pending Git submission
 
   Phase 2       Backend & Execution Platform               Planned
 
@@ -531,4 +519,3 @@ technically sound, extensible, and reliable execution platform.
 
 **Built with Java. Designed for learning. Engineered for
 extensibility.**
-

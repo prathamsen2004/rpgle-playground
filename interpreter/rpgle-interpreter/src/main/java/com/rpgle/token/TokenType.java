@@ -8,6 +8,7 @@ public enum TokenType {
 
     // Literals
     IDENTIFIER,
+    BUILT_IN_FUNCTION,
     INTEGER,
     DECIMAL,
     STRING,

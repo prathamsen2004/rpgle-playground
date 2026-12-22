@@ -3,6 +3,7 @@ package com.rpgle.parser;
 
 import com.rpgle.ast.Program;
 import com.rpgle.ast.expression.BinaryExpression;
+import com.rpgle.ast.expression.BuiltInFunctionExpression;
 import com.rpgle.ast.expression.LiteralExpression;
 import com.rpgle.ast.statement.AssignmentStatement;
 import com.rpgle.ast.statement.DisplayStatement;
@@ -743,5 +744,81 @@ class ParserTest {
         assertTrue(
             program.getProcedures().get(0).getParameters().isEmpty()
         );
+    }
+
+    @Test
+    void shouldRejectReturnOutsideProcedure() {
+        assertThrows(
+            ParseException.class,
+            () -> parse("RETURN;")
+        );
+    }
+
+    @Test
+    void shouldParseLenBuiltInFunction() {
+        AssignmentStatement statement =
+            assignment("RESULT = %LEN('HELLO');");
+
+        BuiltInFunctionExpression function =
+            assertInstanceOf(
+                BuiltInFunctionExpression.class,
+                statement.getValue()
+            );
+
+        assertEquals("%LEN", function.getFunctionName());
+        assertEquals(1, function.getArguments().size());
+        assertInstanceOf(
+            LiteralExpression.class,
+            function.getArguments().get(0)
+        );
+    }
+
+    @Test
+    void shouldParseColonSeparatedBuiltInFunctionArguments() {
+        AssignmentStatement statement =
+            assignment("RESULT = %SUBST(NAME:1:3);");
+
+        BuiltInFunctionExpression function =
+            assertInstanceOf(
+                BuiltInFunctionExpression.class,
+                statement.getValue()
+            );
+
+        assertEquals("%SUBST", function.getFunctionName());
+        assertEquals(3, function.getArguments().size());
+    }
+
+    @Test
+    void shouldParseNestedBuiltInFunctions() {
+        AssignmentStatement statement =
+            assignment("RESULT = %TRIM(%UPPER(NAME));");
+
+        BuiltInFunctionExpression outer =
+            assertInstanceOf(
+                BuiltInFunctionExpression.class,
+                statement.getValue()
+            );
+
+        assertEquals("%TRIM", outer.getFunctionName());
+
+        BuiltInFunctionExpression inner =
+            assertInstanceOf(
+                BuiltInFunctionExpression.class,
+                outer.getArguments().get(0)
+            );
+
+        assertEquals("%UPPER", inner.getFunctionName());
+    }
+
+    @Test
+    void shouldParseBuiltInFunctionInsideArithmeticExpression() {
+        AssignmentStatement statement =
+            assignment("RESULT = %LEN(NAME) + 10;");
+
+        BinaryExpression expression =
+            assertInstanceOf(
+                BinaryExpression.class,
+                statement.getValue()
+            );
     }
 }

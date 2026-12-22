@@ -7,6 +7,8 @@ import com.rpgle.ast.ProcedureParameter;
 import com.rpgle.ast.expression.BinaryExpression;
 import com.rpgle.ast.expression.Expression;
 import com.rpgle.ast.expression.LiteralExpression;
+import com.rpgle.ast.expression.ProcedureCallExpression;
+import com.rpgle.ast.expression.BuiltInFunctionExpression;
 import com.rpgle.ast.expression.UnaryExpression;
 import com.rpgle.ast.expression.VariableExpression;
 import com.rpgle.ast.statement.AssignmentStatement;
@@ -15,6 +17,7 @@ import com.rpgle.ast.statement.DataTypeDescriptor;
 import com.rpgle.ast.statement.DoWhileStatement;
 import com.rpgle.ast.statement.IfStatement;
 import com.rpgle.ast.statement.ProcedureCallStatement;
+import com.rpgle.ast.statement.ReturnStatement;
 import com.rpgle.ast.statement.Statement;
 import com.rpgle.ast.statement.VariableDeclarationStatement;
 import com.rpgle.errors.ParseException;
@@ -31,6 +34,10 @@ public class Parser {
 
     private final List<Token> tokens;
     private int current = 0;
+    private boolean insideProcedure = false;
+    private record ProcedureInterface(
+            List<ProcedureParameter> parameters,
+            DataTypeDescriptor returnType) {}
 
     public Parser(List<Token> tokens) {
         this.tokens = List.copyOf(
@@ -73,16 +80,26 @@ public class Parser {
             "Expected ';' after procedure declaration."
         );
 
-        List<ProcedureParameter> parameters =
-            new ArrayList<>();
+        List<ProcedureParameter> parameters = new ArrayList<>();
+        DataTypeDescriptor returnType = null;
 
         if (match(TokenType.DCL_PI)) {
-            parameters = procedureParameterInterface(name);
+            ProcedureInterface procedureInterface =
+                procedureParameterInterface(name);
+
+            parameters = procedureInterface.parameters();
+            returnType = procedureInterface.returnType();
         }
 
-        List<Statement> body = parseStatementsUntil(
-            TokenType.END_PROC
-        );
+        boolean previousContext = insideProcedure;
+        List<Statement> body;
+
+        try {
+            insideProcedure = true;
+            body = parseStatementsUntil(TokenType.END_PROC);
+        } finally {
+            insideProcedure = previousContext;
+        }
 
         consume(
             TokenType.END_PROC,
@@ -97,12 +114,13 @@ public class Parser {
         return new ProcedureDeclaration(
             name.getLexeme(),
             parameters,
+            returnType,
             body
         );
     }
 
-    private List<ProcedureParameter>
-            procedureParameterInterface(Token procedureName) {
+    private ProcedureInterface procedureParameterInterface(
+            Token procedureName) {
 
         Token interfaceName = consume(
             TokenType.IDENTIFIER,
@@ -117,16 +135,21 @@ public class Parser {
             );
         }
 
+        DataTypeDescriptor returnType = null;
+
+        if (!check(TokenType.SEMICOLON)) {
+            Token dataType = consumeDataType();
+            returnType = parseDataTypeDescriptor(dataType);
+        }
+
         consume(
             TokenType.SEMICOLON,
-            "Expected ';' after DCL-PI name."
+            "Expected ';' after DCL-PI name or return type."
         );
 
-        List<ProcedureParameter> parameters =
-            new ArrayList<>();
+        List<ProcedureParameter> parameters = new ArrayList<>();
 
         while (!check(TokenType.END_PI)) {
-
             if (isAtEnd() || check(TokenType.END_PROC)) {
                 throw error(
                     peek(),
@@ -140,7 +163,6 @@ public class Parser {
             );
 
             Token dataType = consumeDataType();
-
             DataTypeDescriptor descriptor =
                 parseDataTypeDescriptor(dataType);
 
@@ -150,10 +172,7 @@ public class Parser {
             );
 
             parameters.add(
-                new ProcedureParameter(
-                    parameterName,
-                    descriptor
-                )
+                new ProcedureParameter(parameterName, descriptor)
             );
         }
 
@@ -167,7 +186,7 @@ public class Parser {
             "Expected ';' after END-PI."
         );
 
-        return parameters;
+        return new ProcedureInterface(parameters, returnType);
     }
     private List<Statement> parseStatementsUntil(
             TokenType... terminators) {
@@ -204,6 +223,10 @@ public class Parser {
 
     if (match(TokenType.DOW)) {
         return doWhileStatement();
+    }
+
+    if (match(TokenType.RETURN)) {
+        return returnStatement();
     }
 
     // Recognize procedure calls and variable assignments.
@@ -381,12 +404,51 @@ public class Parser {
         }
     }
     private Statement procedureCallStatement() {
-
         Token name = consume(
             TokenType.IDENTIFIER,
             "Expected procedure name."
         );
 
+        ProcedureCallExpression call = procedureCallExpression(name);
+
+        consume(
+            TokenType.SEMICOLON,
+            "Expected ';' after procedure call."
+        );
+
+        return new ProcedureCallStatement(
+            call.getProcedureName(),
+            call.getArguments(),
+            name
+        );
+    }
+
+    private BuiltInFunctionExpression builtInFunctionExpression(Token name) {
+
+        consume(
+            TokenType.LEFT_PAREN,
+            "Expected '(' after built-in function name."
+        );
+
+        List<Expression> arguments = new ArrayList<>();
+
+        if (!check(TokenType.RIGHT_PAREN)) {
+            do {
+                arguments.add(expression());
+            } while (match(TokenType.COLON));
+        }
+
+        consume(
+            TokenType.RIGHT_PAREN,
+            "Expected ')' after built-in function arguments."
+        );
+
+        return new BuiltInFunctionExpression(
+            name.getLexeme(),
+            arguments
+        );
+    }
+    private ProcedureCallExpression procedureCallExpression(Token name) {
         consume(
             TokenType.LEFT_PAREN,
             "Expected '(' after procedure name."
@@ -405,14 +467,11 @@ public class Parser {
             "Expected ')' after procedure arguments."
         );
 
-        consume(
-            TokenType.SEMICOLON,
-            "Expected ';' after procedure call."
+        return new ProcedureCallExpression(
+            name.getLexeme(),
+            arguments
         );
-
-        return new ProcedureCallStatement(name.getLexeme(), arguments);
     }
-
     private Statement assignmentStatement() {
 
         Token name = consume(
@@ -434,11 +493,35 @@ public class Parser {
 
         return new AssignmentStatement(
             new VariableExpression(name.getLexeme()),
-            value
+            value,
+            name
         );
     }
 
+    private Statement returnStatement() {
+        Token sourceToken = previous();
+        if (!insideProcedure) {
+            throw error(
+                sourceToken,
+                "RETURN is only valid inside a procedure."
+            );
+        }
+
+        Expression returnExpression = null;
+
+        if (!check(TokenType.SEMICOLON)) {
+            returnExpression = expression();
+        }
+
+        consume(
+            TokenType.SEMICOLON,
+            "Expected ';' after RETURN statement."
+        );
+
+        return new ReturnStatement(returnExpression, sourceToken);
+    }
     private Statement displayStatement() {
+        Token sourceToken = previous();
 
         Expression value = expression();
 
@@ -447,10 +530,11 @@ public class Parser {
             "Expected ';' after DSPLY statement."
         );
 
-        return new DisplayStatement(value);
+        return new DisplayStatement(value, sourceToken);
     }
 
     private Statement ifStatement() {
+        Token sourceToken = previous();
 
         Expression condition = expression();
 
@@ -491,11 +575,13 @@ public class Parser {
         return new IfStatement(
             condition,
             thenBranch,
-            elseBranch
+            elseBranch,
+            sourceToken
         );
     }
 
     private Statement doWhileStatement() {
+        Token sourceToken = previous();
 
         Expression condition = expression();
 
@@ -520,7 +606,8 @@ public class Parser {
 
         return new DoWhileStatement(
             condition,
-            body
+            body,
+            sourceToken
         );
     }
 
@@ -701,10 +788,26 @@ public class Parser {
             );
         }
 
+        if (match(TokenType.BUILT_IN_FUNCTION)) {
+            return builtInFunctionExpression(previous());
+        }
         if (match(TokenType.IDENTIFIER)) {
-            return new VariableExpression(
-                previous().getLexeme()
-            );
+            Token name = previous();
+
+            if (check(TokenType.LEFT_PAREN)) {
+                String functionName = name.getLexeme();
+
+                if (functionName.equalsIgnoreCase("CAT")
+                        || functionName.equalsIgnoreCase("CHECK")
+                        || functionName.equalsIgnoreCase("CHECKR")
+                        || functionName.equalsIgnoreCase("SCAN")) {
+                    return builtInFunctionExpression(name);
+                }
+
+                return procedureCallExpression(name);
+            }
+
+            return new VariableExpression(name.getLexeme());
         }
 
         if (match(TokenType.LEFT_PAREN)) {

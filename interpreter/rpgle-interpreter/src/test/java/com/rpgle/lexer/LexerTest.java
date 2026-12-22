@@ -276,4 +276,38 @@ class LexerTest {
         assertEquals(TokenType.MINUS, tokens.get(6).getType());
         assertEquals(TokenType.IDENTIFIER, tokens.get(7).getType());
     }
+
+    @Test
+    void shouldRecognizeBuiltInFunction() {
+        Lexer lexer = new Lexer("%LEN('HELLO')");
+        List<Token> tokens = lexer.tokenize();
+
+        assertEquals(TokenType.BUILT_IN_FUNCTION, tokens.get(0).getType());
+        assertEquals("%LEN", tokens.get(0).getLexeme());
+        assertEquals(TokenType.LEFT_PAREN, tokens.get(1).getType());
+        assertEquals(TokenType.STRING, tokens.get(2).getType());
+    }
+
+    @Test
+    void shouldRecognizeBuiltInFunctionCaseInsensitively() {
+        Lexer lexer = new Lexer("%trim(' HELLO ')");
+        List<Token> tokens = lexer.tokenize();
+
+        assertEquals(TokenType.BUILT_IN_FUNCTION, tokens.get(0).getType());
+        assertEquals("%TRIM", tokens.get(0).getLexeme());
+    }
+
+    @Test
+    void shouldRecognizeMultipleBuiltInFunctions() {
+        Lexer lexer = new Lexer("%LEN('ABC') + %TRIM(' XYZ ')");
+        List<Token> tokens = lexer.tokenize();
+
+        assertEquals(TokenType.BUILT_IN_FUNCTION, tokens.get(0).getType());
+        assertEquals("%LEN", tokens.get(0).getLexeme());
+
+        assertEquals(TokenType.PLUS, tokens.get(4).getType());
+
+        assertEquals(TokenType.BUILT_IN_FUNCTION, tokens.get(5).getType());
+        assertEquals("%TRIM", tokens.get(5).getLexeme());
+    }
 }

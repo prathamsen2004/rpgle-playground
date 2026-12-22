@@ -47,6 +47,11 @@ public class VariableDeclarationStatement implements Statement {
         this.initializer = Objects.requireNonNull(initializer);
     }
 
+    @Override
+    public Token getSourceToken() {
+        return name;
+    }
+
     public Token getName() {
         return name;
     }
