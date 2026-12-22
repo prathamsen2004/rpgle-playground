@@ -185,6 +185,87 @@ class InterpreterTest {
 
 
     @Test
+    void shouldEnforceOutputLineLimit() {
+        Program program = new Parser(
+            new Lexer("""
+                DSPLY 'ONE';
+                DSPLY 'TWO';
+                DSPLY 'THREE';
+                """).tokenize()
+        ).parseProgram();
+
+        Interpreter interpreter =
+            new Interpreter(new Environment(), 100_000, 100, 2, 100);
+
+        RuntimeException exception = assertThrows(
+            RuntimeException.class,
+            () -> interpreter.execute(program)
+        );
+
+        assertTrue(exception.getMessage().contains("Output line limit"));
+    }
+
+    @Test
+    void shouldEnforceOutputCharacterLimit() {
+        Program program = new Parser(
+            new Lexer("""
+                DSPLY '123456';
+                DSPLY '78901';
+                """).tokenize()
+        ).parseProgram();
+
+        Interpreter interpreter =
+            new Interpreter(new Environment(), 100_000, 100, 10, 10);
+
+        RuntimeException exception = assertThrows(
+            RuntimeException.class,
+            () -> interpreter.execute(program)
+        );
+
+        assertTrue(exception.getMessage().contains("Output character limit"));
+    }
+
+    @Test
+    void shouldAllowOutputAtExactLimits() {
+        Program program = new Parser(
+            new Lexer("""
+                DSPLY '12345';
+                DSPLY '67890';
+                """).tokenize()
+        ).parseProgram();
+
+        Interpreter interpreter =
+            new Interpreter(new Environment(), 100_000, 100, 2, 10);
+
+        assertEquals(
+            List.of("12345", "67890"),
+            interpreter.execute(program)
+        );
+    }
+
+    @Test
+    void shouldEnforceExecutionTimeLimit() {
+        StringBuilder source = new StringBuilder();
+
+        for (int i = 0; i < 5_000; i++) {
+            source.append("DSPLY 'TIMEOUT TEST';\n");
+        }
+
+        Program program = new Parser(
+            new Lexer(source.toString()).tokenize()
+        ).parseProgram();
+
+        Interpreter interpreter =
+            new Interpreter(new Environment(), 100_000, 100, 100_000, 1_000_000, 1);
+
+        RuntimeException exception = assertThrows(
+            RuntimeException.class,
+            () -> interpreter.execute(program)
+        );
+
+        assertTrue(exception.getMessage().contains("Execution time limit"));
+    }
+    @Test
     void shouldResetVariablesBetweenExecutions() {
         Interpreter interpreter = new Interpreter();
 

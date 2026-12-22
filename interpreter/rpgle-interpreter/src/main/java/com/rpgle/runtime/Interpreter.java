@@ -21,11 +21,19 @@ public class Interpreter {
 
     private static final int DEFAULT_MAX_LOOP_ITERATIONS = 100_000;
     private static final int DEFAULT_MAX_PROCEDURE_CALL_DEPTH = 100;
+    private static final int DEFAULT_MAX_OUTPUT_LINES = 1_000;
+    private static final int DEFAULT_MAX_OUTPUT_CHARACTERS = 100_000;
+    private static final long DEFAULT_MAX_EXECUTION_TIME_MILLIS = 2_000;
     private static final MathContext DIVISION_CONTEXT = MathContext.DECIMAL128;
 
     private final Environment initialEnvironment;
     private final int maxLoopIterations;
     private final int maxProcedureCallDepth;
+    private final int maxOutputLines;
+    private final int maxOutputCharacters;
+    private final long maxExecutionTimeNanos;
+    private long executionStartNanos;
+    private int outputCharacters;
 
     private Environment environment;
     private final List<String> output = new ArrayList<>();
@@ -37,18 +45,26 @@ public class Interpreter {
     private boolean hasExecuted;
 
     public Interpreter() {
-        this(new Environment(), DEFAULT_MAX_LOOP_ITERATIONS, DEFAULT_MAX_PROCEDURE_CALL_DEPTH);
+        this(new Environment(), DEFAULT_MAX_LOOP_ITERATIONS, DEFAULT_MAX_PROCEDURE_CALL_DEPTH, DEFAULT_MAX_OUTPUT_LINES, DEFAULT_MAX_OUTPUT_CHARACTERS);
     }
 
     public Interpreter(Environment environment) {
-        this(environment, DEFAULT_MAX_LOOP_ITERATIONS, DEFAULT_MAX_PROCEDURE_CALL_DEPTH);
+        this(environment, DEFAULT_MAX_LOOP_ITERATIONS, DEFAULT_MAX_PROCEDURE_CALL_DEPTH, DEFAULT_MAX_OUTPUT_LINES, DEFAULT_MAX_OUTPUT_CHARACTERS);
     }
 
     public Interpreter(Environment environment, int maxLoopIterations) {
-        this(environment, maxLoopIterations, DEFAULT_MAX_PROCEDURE_CALL_DEPTH);
+        this(environment, maxLoopIterations, DEFAULT_MAX_PROCEDURE_CALL_DEPTH, DEFAULT_MAX_OUTPUT_LINES, DEFAULT_MAX_OUTPUT_CHARACTERS);
     }
 
     public Interpreter(Environment environment, int maxLoopIterations, int maxProcedureCallDepth) {
+        this(environment, maxLoopIterations, maxProcedureCallDepth, DEFAULT_MAX_OUTPUT_LINES, DEFAULT_MAX_OUTPUT_CHARACTERS, DEFAULT_MAX_EXECUTION_TIME_MILLIS);
+    }
+
+    public Interpreter(Environment environment, int maxLoopIterations, int maxProcedureCallDepth, int maxOutputLines, int maxOutputCharacters) {
+        this(environment, maxLoopIterations, maxProcedureCallDepth, maxOutputLines, maxOutputCharacters, DEFAULT_MAX_EXECUTION_TIME_MILLIS);
+    }
+
+    public Interpreter(Environment environment, int maxLoopIterations, int maxProcedureCallDepth, int maxOutputLines, int maxOutputCharacters, long maxExecutionTimeMillis) {
         this.initialEnvironment = Objects.requireNonNull(environment);
 
         if (maxLoopIterations <= 0) {
@@ -61,6 +77,15 @@ public class Interpreter {
 
         this.maxLoopIterations = maxLoopIterations;
         this.maxProcedureCallDepth = maxProcedureCallDepth;
+        if (maxOutputLines <= 0 || maxOutputCharacters <= 0) {
+            throw new IllegalArgumentException("Output limits must be positive.");
+        }
+        this.maxOutputLines = maxOutputLines;
+        this.maxOutputCharacters = maxOutputCharacters;
+        if (maxExecutionTimeMillis <= 0) {
+            throw new IllegalArgumentException("Maximum execution time must be positive.");
+        }
+        this.maxExecutionTimeNanos = java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(maxExecutionTimeMillis);
         this.environment = environment;
     }
     public List<String> execute(Program program) {
@@ -72,9 +97,11 @@ public class Interpreter {
 
         hasExecuted = true;
         output.clear();
+        outputCharacters = 0;
         loopIterations = 0;
         procedureCallDepth = 0;
 
+        executionStartNanos = System.nanoTime();
         registerProcedures(program);
         executeStatements(program.getStatements());
 
@@ -85,6 +112,23 @@ public class Interpreter {
         return environment;
     }
 
+    private void checkExecutionTime() {
+        if (System.nanoTime() - executionStartNanos > maxExecutionTimeNanos) {
+            throw new RuntimeException("Execution time limit exceeded.");
+        }
+    }
+    private void appendOutput(String value) {
+        if (output.size() >= maxOutputLines) {
+            throw new RuntimeException("Output line limit exceeded.");
+        }
+
+        if (value.length() > maxOutputCharacters - outputCharacters) {
+            throw new RuntimeException("Output character limit exceeded.");
+        }
+
+        output.add(value);
+        outputCharacters += value.length();
+    }
     private void executeStatements(List<Statement> statements) {
         for (Statement statement : statements) {
             executeStatement(statement);
@@ -92,6 +136,7 @@ public class Interpreter {
     }
 
     private void executeStatement(Statement statement) {
+        checkExecutionTime();
         try {
             if (statement instanceof VariableDeclarationStatement declaration) {
                 executeDeclaration(declaration);
@@ -100,7 +145,7 @@ public class Interpreter {
                 executeAssignment(assignment);
 
             } else if (statement instanceof DisplayStatement display) {
-                output.add(formatValue(evaluate(display.getExpression())));
+                appendOutput(formatValue(evaluate(display.getExpression())));
 
             } else if (statement instanceof IfStatement ifStatement) {
                 executeIf(ifStatement);
@@ -359,6 +404,7 @@ public class Interpreter {
     }
 
     private Object evaluate(Expression expression) {
+        checkExecutionTime();
         try {
             if (expression instanceof LiteralExpression literal) {
                 return literal.getValue();
