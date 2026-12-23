@@ -1,0 +1,9 @@
+﻿.git
+**/node_modules
+**/dist
+**/target
+**/*.bak
+**/*.backup
+server-error.log
+server-out.log
+t-diff.txt

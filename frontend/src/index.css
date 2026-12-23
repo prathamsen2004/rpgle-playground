@@ -1,0 +1,130 @@
+@import "tailwindcss";
+
+:root {
+  font-family: Inter, "Segoe UI", sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  --font-sans: Inter, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", Consolas, monospace;
+
+  --bg-app: #0b1120;
+  --bg-panel: #111a2b;
+  --bg-panel-elevated: #172337;
+  --bg-editor: #0d1525;
+  --bg-hover: #1c2a3f;
+
+  --text-primary: #e6edf7;
+  --text-secondary: #9aa9bd;
+  --text-muted: #66758b;
+
+  --border-subtle: #243247;
+  --border-strong: #34445d;
+
+  --accent: #20d6c2;
+  --accent-hover: #42ead6;
+  --accent-muted: rgba(32, 214, 194, 0.12);
+  --accent-border: rgba(32, 214, 194, 0.38);
+
+  --success: #35c98a;
+  --warning: #f4b860;
+  --danger: #f07178;
+  --info: #65a9ff;
+
+  --radius-sm: 5px;
+  --radius-md: 9px;
+  --radius-lg: 13px;
+
+  --shadow-panel: 0 8px 28px rgba(0, 0, 0, 0.18);
+
+  color-scheme: dark;
+  color: var(--text-primary);
+  background: var(--bg-app);
+}
+
+:root[data-theme="light"] {
+  --bg-app: #f3f6fa;
+  --bg-panel: #ffffff;
+  --bg-panel-elevated: #f8fafc;
+  --bg-editor: #ffffff;
+  --bg-hover: #edf3f8;
+
+  --text-primary: #172337;
+  --text-secondary: #526278;
+  --text-muted: #8190a4;
+
+  --border-subtle: #dce4ed;
+  --border-strong: #c6d2e0;
+
+  --accent: #009f91;
+  --accent-hover: #008477;
+  --accent-muted: rgba(0, 159, 145, 0.1);
+  --accent-border: rgba(0, 159, 145, 0.35);
+
+  --success: #13865a;
+  --warning: #a96b08;
+  --danger: #cf4651;
+  --info: #286bc0;
+
+  --shadow-panel: 0 8px 28px rgba(28, 48, 75, 0.08);
+
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#root {
+  width: 100%;
+  min-width: 320px;
+  min-height: 100%;
+  margin: 0;
+}
+
+body {
+  min-height: 100vh;
+  overflow: hidden;
+  background: var(--bg-app);
+  color: var(--text-primary);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+button {
+  color: inherit;
+}
+
+button:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+::selection {
+  color: #06151a;
+  background: var(--accent);
+}
+
+#root {
+  display: flex;
+  flex-direction: column;
+}
+
+@media (max-width: 768px) {
+  body {
+    overflow: auto;
+  }
+}
