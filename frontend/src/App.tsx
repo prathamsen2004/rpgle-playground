@@ -1,4 +1,4 @@
-import { useState } from 'react'
+﻿import { useState } from 'react'
 import {
   Activity,
   ChevronDown,
@@ -12,7 +12,6 @@ import {
   FolderOpen,
   GitBranch,
   Play,
-  Plus,
   Search,
   Settings2,
   SunMoon,
@@ -123,7 +122,7 @@ function App() {
           <div className="editor-toolbar">
             <div className="breadcrumbs">source <ChevronRight size={13} /> BOOKING.RPGLE</div>
             <div className="editor-actions">
-              <span className="language-label">RPGLE · Free Format</span>
+              <span className="language-label">RPGLE Â· Free Format</span>
               <button
                 className="run-button"
                 onClick={handleRun}
@@ -243,7 +242,7 @@ function App() {
                 {execution?.diagnostics.map((diagnostic, index) => (
                   <p key={`${diagnostic.category}-${index}`}>
                     [{diagnostic.category}] {diagnostic.message}
-                    {diagnostic.line != null && ` — Line ${diagnostic.line}`}
+                    {diagnostic.line != null && ` â€” Line ${diagnostic.line}`}
                     {diagnostic.column != null && `, Column ${diagnostic.column}`}
                   </p>
                 ))}
@@ -263,11 +262,24 @@ function App() {
       </section>
 
       <footer className="statusbar">
-        <div><GitBranch size={13} /> main <span>0 changes</span></div>
+        <div>
+          <GitBranch size={13} /> main <span>0 changes</span>
+        </div>
         <div className="statusbar-right">
-          <span>RPGLE Playground</span>
-          <span>Interpreter connected locally</span>
-          <Plus size={13} />
+          <a
+            href="https://www.linkedin.com/in/pratham-sen-929a94256/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Developed by Pratham Sen <Code2 size={12} />
+          </a>
+          <a
+            href="https://www.linkedin.com/in/aakash-sarathe-36908b1a7/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Mentored by Aakash Sarathe <Code2 size={12} />
+          </a>
         </div>
       </footer>
     </main>
@@ -275,3 +287,5 @@ function App() {
 }
 
 export default App
+
+
