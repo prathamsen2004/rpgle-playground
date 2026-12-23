@@ -15,7 +15,8 @@ export interface ExecuteResponse {
 export async function executeRpgProgram(
   source: string,
 ): Promise<ExecuteResponse> {
-  const response = await fetch('/api/v1/execute', {
+  const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/+$/, '')
+  const response = await fetch(`${apiBaseUrl}/api/v1/execute`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -25,7 +26,7 @@ export async function executeRpgProgram(
 
   const data = await response.json().catch(() => null)
 
-  if (!data || typeof data.success !== 'boolean') {
+  if (!response.ok || !data || typeof data.success !== 'boolean') {
     throw new Error(
       `Backend returned an invalid response (HTTP ${response.status}).`,
     )
