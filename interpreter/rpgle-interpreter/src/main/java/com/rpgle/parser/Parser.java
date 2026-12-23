@@ -17,6 +17,7 @@ import com.rpgle.ast.statement.DataTypeDescriptor;
 import com.rpgle.ast.statement.DoWhileStatement;
 import com.rpgle.ast.statement.IfStatement;
 import com.rpgle.ast.statement.ProcedureCallStatement;
+import com.rpgle.ast.statement.ProgramEndStatement;
 import com.rpgle.ast.statement.ReturnStatement;
 import com.rpgle.ast.statement.Statement;
 import com.rpgle.ast.statement.VariableDeclarationStatement;
@@ -223,6 +224,10 @@ public class Parser {
 
     if (match(TokenType.DOW)) {
         return doWhileStatement();
+    }
+
+    if (match(TokenType.INLR)) {
+        return programEndStatement();
     }
 
     if (match(TokenType.RETURN)) {
@@ -498,6 +503,34 @@ public class Parser {
         );
     }
 
+    private Statement programEndStatement() {
+        Token sourceToken = previous();
+
+        consume(
+            TokenType.ASSIGN,
+            "Expected '=' after *INLR."
+        );
+
+        boolean enabled;
+
+        if (match(TokenType.ON)) {
+            enabled = true;
+        } else if (match(TokenType.OFF)) {
+            enabled = false;
+        } else {
+            throw error(
+                peek(),
+                "Expected *ON or *OFF after *INLR =."
+            );
+        }
+
+        consume(
+            TokenType.SEMICOLON,
+            "Expected ';' after *INLR assignment."
+        );
+
+        return new ProgramEndStatement(enabled, sourceToken);
+    }
     private Statement returnStatement() {
         Token sourceToken = previous();
         if (!insideProcedure) {

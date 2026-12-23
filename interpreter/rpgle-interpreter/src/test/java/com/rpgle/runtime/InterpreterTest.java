@@ -144,6 +144,83 @@ class InterpreterTest {
     }
 
     @Test
+    void shouldStopExecutionWhenInlrIsOn() {
+        assertEquals(List.of("BEFORE"), execute("""
+            DSPLY 'BEFORE';
+            *INLR = *ON;
+            DSPLY 'AFTER';
+            """));
+    }
+
+    @Test
+    void shouldContinueExecutionWhenInlrIsOff() {
+        assertEquals(List.of("BEFORE", "AFTER"), execute("""
+            DSPLY 'BEFORE';
+            *INLR = *OFF;
+            DSPLY 'AFTER';
+            """));
+    }
+
+    @Test
+    void shouldStopCompleteProgramWhenInlrIsOnInsideIf() {
+        assertEquals(List.of("BEFORE"), execute("""
+            DSPLY 'BEFORE';
+            IF 1 = 1;
+                *INLR = *ON;
+            ENDIF;
+            DSPLY 'AFTER';
+            """));
+    }
+
+    @Test
+    void shouldStopCompleteProgramWhenInlrIsOnInsideProcedure() {
+        assertEquals(List.of("BEFORE"), execute("""
+            DCL-PROC STOPPROGRAM;
+                *INLR = *ON;
+            END-PROC;
+
+            DSPLY 'BEFORE';
+            STOPPROGRAM();
+            DSPLY 'AFTER';
+            """));
+    }
+    @Test
+    void shouldStopCompleteProgramWhenInlrIsOnInsideDoWhile() {
+        assertEquals(List.of("BEFORE"), execute("""
+            DSPLY 'BEFORE';
+
+            DCL-S COUNT INT;
+            DOW COUNT < 3;
+                *INLR = *ON;
+                COUNT = COUNT + 1;
+            ENDDO;
+
+            DSPLY 'AFTER';
+            """));
+    }
+
+    @Test
+    void shouldStartFreshExecutionAfterInlrTermination() {
+        Interpreter interpreter = new Interpreter();
+
+        Program firstProgram = new Parser(
+            new Lexer("""
+                DSPLY 'FIRST';
+                *INLR = *ON;
+                DSPLY 'SHOULD NOT DISPLAY';
+                """).tokenize()
+        ).parseProgram();
+
+        Program secondProgram = new Parser(
+            new Lexer("""
+                DSPLY 'SECOND';
+                """).tokenize()
+        ).parseProgram();
+
+        assertEquals(List.of("FIRST"), interpreter.execute(firstProgram));
+        assertEquals(List.of("SECOND"), interpreter.execute(secondProgram));
+    }
+    @Test
     void shouldRejectDivisionByZero() {
         assertThrows(
             RuntimeException.class,

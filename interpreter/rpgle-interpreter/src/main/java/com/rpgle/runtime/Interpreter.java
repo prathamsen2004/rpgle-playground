@@ -103,7 +103,11 @@ public class Interpreter {
 
         executionStartNanos = System.nanoTime();
         registerProcedures(program);
-        executeStatements(program.getStatements());
+        try {
+            executeStatements(program.getStatements());
+        } catch (ProgramEndSignal signal) {
+            // *INLR = *ON terminates the complete program.
+        }
 
         return List.copyOf(output);
     }
@@ -155,6 +159,11 @@ public class Interpreter {
 
             } else if (statement instanceof ProcedureCallStatement call) {
                 executeProcedureCall(call);
+
+            } else if (statement instanceof ProgramEndStatement programEnd) {
+                if (programEnd.isEnabled()) {
+                    throw new ProgramEndSignal();
+                }
 
             } else if (statement instanceof ReturnStatement returnStatement) {
                 Object value = returnStatement.hasValue()
@@ -940,6 +949,13 @@ public class Interpreter {
         return String.valueOf(value);
     }
 
+    private static final class ProgramEndSignal
+            extends java.lang.RuntimeException {
+
+        private ProgramEndSignal() {
+            super(null, null, false, false);
+        }
+    }
     private static final class ProcedureReturnSignal
             extends java.lang.RuntimeException {
 

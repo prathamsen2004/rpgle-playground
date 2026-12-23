@@ -88,7 +88,7 @@ public class Lexer {
             // Arithmetic operators
             case '+' -> addToken(TokenType.PLUS);
             case '-' -> addToken(TokenType.MINUS);
-            case '*' -> addToken(TokenType.MULTIPLY);
+            case '*' -> star();
 
             case '/' -> {
                 if (match('/')) {
@@ -149,6 +149,32 @@ public class Lexer {
         }
     }
 
+    private void star() {
+        String[] indicators = {"INLR", "ON", "OFF"};
+        TokenType[] types = {
+            TokenType.INLR,
+            TokenType.ON,
+            TokenType.OFF
+        };
+
+        for (int i = 0; i < indicators.length; i++) {
+            String indicator = indicators[i];
+
+            if (source.regionMatches(
+                    true, current, indicator, 0, indicator.length())
+                    && isIdentifierBoundary(current + indicator.length())) {
+
+                for (int j = 0; j < indicator.length(); j++) {
+                    advance();
+                }
+
+                addToken(types[i]);
+                return;
+            }
+        }
+
+        addToken(TokenType.MULTIPLY);
+    }
     private void builtInFunction() {
 
         while (Character.isLetterOrDigit(peek()) || peek() == '_') {

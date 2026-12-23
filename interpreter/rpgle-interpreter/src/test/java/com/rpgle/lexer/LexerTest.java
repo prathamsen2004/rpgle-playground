@@ -310,4 +310,35 @@ class LexerTest {
         assertEquals(TokenType.BUILT_IN_FUNCTION, tokens.get(5).getType());
         assertEquals("%TRIM", tokens.get(5).getLexeme());
     }
+    @Test
+    void shouldRecognizeInlrIndicator() {
+        List<Token> tokens = new Lexer("*INLR = *ON;").tokenize();
+
+        assertEquals(TokenType.INLR, tokens.get(0).getType());
+        assertEquals(TokenType.ASSIGN, tokens.get(1).getType());
+        assertEquals(TokenType.ON, tokens.get(2).getType());
+        assertEquals(TokenType.SEMICOLON, tokens.get(3).getType());
+    }
+
+    @Test
+    void shouldRecognizeOffIndicator() {
+        List<Token> tokens = new Lexer("*OFF").tokenize();
+
+        assertEquals(TokenType.OFF, tokens.get(0).getType());
+    }
+
+    @Test
+    void shouldPreserveMultiplicationOperator() {
+        List<Token> tokens = new Lexer("A * B").tokenize();
+
+        assertEquals(TokenType.MULTIPLY, tokens.get(1).getType());
+    }
+
+    @Test
+    void shouldRecognizeIndicatorsCaseInsensitively() {
+        List<Token> tokens = new Lexer("*inlr = *on;").tokenize();
+
+        assertEquals(TokenType.INLR, tokens.get(0).getType());
+        assertEquals(TokenType.ON, tokens.get(2).getType());
+    }
 }
